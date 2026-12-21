@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Build Margin.app (universal: Apple Silicon + Intel).
-#   ./build.sh               build and install to ~/Applications (restarts Margin)
+#   ./build.sh               build and install to ~/Applications, or to /Applications if Margin is there
 #   ./build.sh --no-install  build only, into build/Margin.app
 # Needs the Xcode Command Line Tools (xcode-select --install); full Xcode is not required.
 set -euo pipefail
@@ -12,10 +12,11 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" build/obj
 for arch in arm64 x86_64; do
   swiftc -O -swift-version 5 -target $arch-apple-macos13.0 \
     -framework Cocoa -framework WebKit -framework Carbon \
-    Sources/main.swift -o build/obj/Margin-$arch
+    Sources/*.swift -o build/obj/Margin-$arch
 done
 lipo -create build/obj/Margin-arm64 build/obj/Margin-x86_64 -output "$APP/Contents/MacOS/Margin"
 cp Info.plist "$APP/Contents/"
+cp Margin.icns "$APP/Contents/Resources/"
 cp -R web "$APP/Contents/Resources/web"
 cp LICENSE THIRD_PARTY_NOTICES.md "$APP/Contents/Resources/" 2>/dev/null || true
 # Ad-hoc signature with the designated requirement pinned to the bundle id, so macOS privacy
@@ -24,8 +25,12 @@ codesign --force --deep --sign - --identifier "$BUNDLE_ID" \
   -r="designated => identifier \"$BUNDLE_ID\"" "$APP"
 if [[ "${1:-}" != "--no-install" ]]; then
   pkill -x Margin 2>/dev/null || true
-  mkdir -p ~/Applications
-  rm -rf ~/Applications/Margin.app
-  cp -R "$APP" ~/Applications/
-  echo "Installed ~/Applications/Margin.app"
+  # Update Margin where it already is, so there is never a second copy.
+  DEST=~/Applications
+  if [[ -d /Applications/Margin.app ]]; then DEST=/Applications; fi
+  mkdir -p "$DEST"
+  rm -rf "$DEST/Margin.app"
+  cp -R "$APP" "$DEST/"
+  touch "$DEST/Margin.app"   # makes Finder notice a changed icon
+  echo "Installed $DEST/Margin.app"
 fi

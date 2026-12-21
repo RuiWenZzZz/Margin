@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.0
+
+**Reading**
+- PDFs are no longer sent whole. Claude searches the paper, reads the pages it needs, or reads on to the end, which uses far fewer tokens.
+- Claude can look at a page as an image, for exact formulas, figures and scanned papers.
+- Several attached papers can be discussed together.
+- Web pages keep their formulas as TeX (Wikipedia, nLab, arXiv-style HTML, KaTeX, WordPress), and pages behind a login work in Safari.
+- A recompiled PDF is read afresh, and changing the model or effort no longer loses the reading position.
+- Inline math that wraps over a line now renders.
+
+**Memory and privacy**
+- Optional memory: short notes about you or about a paper, kept on your Mac, visible and deletable. Off by default.
+- The debug log is off by default; the old one is deleted. Unsaved chats now leave nothing behind, even after a crash.
+- Claude Code's telemetry and error reports are switched off for Margin's sessions.
+- The chat shows what Claude read, searched or looked at.
+
+**Panel**
+- An app icon.
+- New look: one compact box for typing, attaching and settings, and one-click starting points.
+- Copy button for answers, the open document's name at the top, and a hint when a chat gets expensive.
+
 ## 0.1.1
 
 - **About you**: a new menu item where you describe your field and background in a sentence or two. Margin adds it to Claude's instructions, so answers are pitched at your level without editing the instructions file. It applies from your next message. The empty chat shows a hint until you set it.

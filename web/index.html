@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src file: 'self'; style-src file: 'self' 'unsafe-inline'; font-src file: 'self' data:; img-src file: 'self' data:">
+<title>Margin</title>
 <link rel="stylesheet" href="vendor/katex.min.css">
 <link rel="stylesheet" href="style.css">
 <script src="vendor/katex.min.js"></script>
@@ -11,75 +12,92 @@
 <script src="vendor/purify.min.js"></script>
 </head>
 <body>
+  <!-- Icons, used with <svg><use href="#i-…"/></svg> -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-region" viewBox="0 0 16 16"><path d="M2.5 5.5v-2a1 1 0 0 1 1-1h2m5 0h2a1 1 0 0 1 1 1v2m0 5v2a1 1 0 0 1-1 1h-2m-5 0h-2a1 1 0 0 1-1-1v-2M5.5 8h5"/></symbol>
+    <symbol id="i-screen" viewBox="0 0 16 16"><path d="M3 3h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm5 8v2.5m-2.5 0h5"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 16 16"><path d="M9 2H4.5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V5.5zm0 0v3.5h3.5M6 8.5h4M6 11h4"/></symbol>
+    <symbol id="i-web" viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM2 8h12M8 2c2 2 2.6 4 2.6 6S10 12 8 14c-2-2-2.6-4-2.6-6S6 4 8 2z"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2l1.75 3.6 3.95.55-2.87 2.76.7 3.92L8 11.15l-3.53 1.88.7-3.92L2.3 6.35l3.95-.55z"/></symbol>
+    <symbol id="i-history" viewBox="0 0 16 16"><path d="M2.6 6.2A5.7 5.7 0 1 1 2.3 8.6M2.4 3v3.3h3.3M8 5v3.2l2.2 1.4"/></symbol>
+    <symbol id="i-new" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-more" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-min" viewBox="0 0 16 16"><path d="M3.5 8h9"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-send" viewBox="0 0 16 16"><path d="M8 13V3.5M3.8 7.5L8 3.3l4.2 4.2"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 16 16"><rect x="4.5" y="4.5" width="7" height="7" rx="1.5" fill="currentColor" stroke="none"/></symbol>
+  </svg>
+
   <header>
-    <span id="cfg"></span>
-    <span class="spacer"></span>
-    <button id="btn-star" class="icon star" title="Save this chat" disabled>☆</button>
-    <button id="btn-history" title="Saved chats">History</button>
-    <button id="btn-new" title="New conversation (⌘N)">New</button>
-    <button id="btn-menu" class="icon" title="Settings">⋯</button>
-    <button id="btn-collapse" class="icon" title="Minimize to bubble (Esc)">–</button>
+    <span id="doc" title="The document Margin can read"></span>
+    <button id="btn-star" class="icon" title="Save this chat" aria-label="Save this chat" disabled><svg><use href="#i-star"/></svg></button>
+    <button id="btn-history" class="icon" title="Saved chats" aria-label="Saved chats"><svg><use href="#i-history"/></svg></button>
+    <button id="btn-new" class="icon" title="New chat (⌘N)" aria-label="New chat"><svg><use href="#i-new"/></svg></button>
+    <button id="btn-menu" class="icon" title="Settings" aria-label="Settings"><svg><use href="#i-more"/></svg></button>
+    <button id="btn-collapse" class="icon" title="Minimize (Esc)" aria-label="Minimize"><svg><use href="#i-min"/></svg></button>
   </header>
 
   <main id="log">
     <div id="empty">
-      <p><b>Ask about what you're reading.</b></p>
-      <p>Give it context with the buttons below:</p>
-      <ul>
-        <li><b>Region</b>: drag over an equation or paragraph (or press Space to pick a window). Global shortcut <kbd>⌥⌘J</kbd>.</li>
-        <li><b>Screen</b>: the whole screen behind this panel.</li>
-        <li><b>Document</b>: the PDF open in Preview or Skim, or the page open in Safari, Chrome or Arc.</li>
-      </ul>
-      <p>You can also drop PDFs and images here or onto the bubble, or paste them. Clicking outside the panel minimizes it. <kbd>⌥⌘K</kbd> shows or hides the panel.</p>
-      <p class="about-hint" hidden>Tip: <a href="#" class="about-link">tell Margin your field and background</a> so answers are pitched at your level.</p>
+      <h1>What are you reading?</h1>
+      <p>Open a paper or web page and ask. Margin reads only what your question needs.</p>
+      <div class="starters">
+        <button data-ask="Summarize this paper."><svg><use href="#i-doc"/></svg><span><b>Summarize it</b><i>Setting, results and key idea</i></span></button>
+        <button data-ask="Explain what is on my screen."><svg><use href="#i-screen"/></svg><span><b>Explain what I'm looking at</b><i>The page in front of you</i></span></button>
+        <button data-act="captureRegion"><svg><use href="#i-region"/></svg><span><b>Pick an equation or figure</b><i>Drag over it, from anywhere: <kbd>⌥⌘J</kbd></i></span></button>
+      </div>
+      <p class="small">You can also drop a PDF or image here. <kbd>⌥⌘K</kbd> shows and hides Margin.</p>
+      <p class="small about-hint" hidden><a href="#" class="about-link">Tell Margin your field</a> and it will pitch answers at your level.</p>
     </div>
   </main>
 
-  <div id="splitter" title="Drag to resize the input area · double-click for automatic size"></div>
+  <div id="splitter" title="Drag to resize · double-click to reset"></div>
   <footer>
-    <div id="chips"></div>
-    <div id="status"></div>
-    <div class="controls">
-      <select id="sel-model" title="Model">
-        <option value="opus">Opus</option>
-        <option value="sonnet">Sonnet</option>
-        <option value="haiku">Haiku</option>
-      </select>
-      <select id="sel-effort" title="Thinking effort">
-        <option value="low">Low effort</option>
-        <option value="medium">Medium effort</option>
-        <option value="high">High effort</option>
-        <option value="xhigh">Extra-high effort</option>
-        <option value="max">Max effort</option>
-      </select>
-      <button id="btn-web" class="toggle" title="Let Claude search the web and read pages">Web</button>
-    </div>
-    <textarea id="input" rows="1" placeholder="Ask a question…  (Enter to send, Shift+Enter for a new line)"></textarea>
-    <div class="row">
-      <button id="btn-region" title="Screenshot a region (⌥⌘J)">Region</button>
-      <button id="btn-screen" title="Screenshot the whole screen">Screen</button>
-      <button id="btn-doc" title="Attach the PDF or web page open in your reading app">Document</button>
-      <span class="spacer"></span>
-      <button id="btn-send" class="primary">Send</button>
-    </div>
-  </footer>
-  <div id="history" hidden>
-    <div class="history-head"><b>Saved chats</b><span class="spacer"></span><button id="btn-history-close" class="icon" title="Close">×</button></div>
-    <div id="history-list"></div>
-  </div>
-  <div id="about" hidden>
-    <div class="history-head"><b>About you</b><span class="spacer"></span><button id="btn-about-close" class="icon" title="Close">×</button></div>
-    <div class="about-body">
-      <p>Your field and background, in a sentence or two. Margin passes this to Claude so explanations are pitched at the right level.</p>
-      <textarea id="about-text" rows="5" maxlength="2000" placeholder="e.g. PhD student in number theory; comfortable with algebraic geometry, new to physics. Or: experimental biologist, keep the statistics explained."></textarea>
-      <div class="row">
-        <span class="about-note">Applies from your next message. Clear the box to remove it.</span>
+    <div id="composer">
+      <div id="chips"></div>
+      <textarea id="input" rows="1" placeholder="Ask about what you're reading…" aria-label="Your question"></textarea>
+      <div class="tools">
+        <button id="btn-region" class="icon" title="Screenshot a region (⌥⌘J)" aria-label="Screenshot a region"><svg><use href="#i-region"/></svg></button>
+        <button id="btn-screen" class="icon" title="Screenshot the whole screen" aria-label="Screenshot the screen"><svg><use href="#i-screen"/></svg></button>
+        <button id="btn-doc" class="icon" title="Attach the document you're reading, so this chat stays with it" aria-label="Attach the open document"><svg><use href="#i-doc"/></svg></button>
+        <button id="btn-web" class="icon toggle" title="Web search" aria-label="Web search"><svg><use href="#i-web"/></svg></button>
         <span class="spacer"></span>
-        <button id="btn-about-cancel">Cancel</button>
-        <button id="btn-about-save" class="primary">Save</button>
+        <select id="sel-model" title="Model" aria-label="Model">
+          <option value="opus">Opus</option>
+          <option value="sonnet">Sonnet</option>
+          <option value="haiku">Haiku</option>
+        </select>
+        <select id="sel-effort" title="Thinking effort" aria-label="Thinking effort">
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+          <option value="xhigh">Extra high</option>
+          <option value="max">Max</option>
+        </select>
+        <button id="btn-send" title="Send (Enter)" aria-label="Send"><svg><use href="#i-send"/></svg></button>
       </div>
     </div>
-  </div>
+    <div id="meter" hidden></div>
+  </footer>
+
+  <section id="history" class="sheet" hidden>
+    <div class="sheet-head"><b>Saved chats</b><button class="icon sheet-close" title="Close" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div id="history-list" class="sheet-body"></div>
+  </section>
+
+  <section id="about" class="sheet" hidden>
+    <div class="sheet-head"><b>About you</b><button class="icon sheet-close" title="Close" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="sheet-body">
+      <p>Your field and background, in a sentence or two, so explanations start at the right level.</p>
+      <textarea id="about-text" rows="4" maxlength="2000" placeholder="e.g. PhD student in number theory; comfortable with algebraic geometry, new to physics."></textarea>
+      <div class="about-actions"><button id="btn-about-save" class="primary">Save</button></div>
+
+      <label class="switch"><b>Memory between chats</b><input type="checkbox" id="memory-on"></label>
+      <p>Claude may keep a short note about your background, or about where you got to in a paper. Notes stay on this Mac. They are sent only as part of your own later chats, and paper notes only when that paper is open.</p>
+      <div id="notes"></div>
+    </div>
+  </section>
+
   <div id="drop">Drop a PDF or image</div>
   <script src="app.js"></script>
 </body>

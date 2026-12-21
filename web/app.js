@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const log = $("log"), input = $("input"), chips = $("chips"), statusEl = $("status");
+const log = $("log"), input = $("input"), chips = $("chips");
 const bridge = (action, extra = {}) =>
   window.webkit.messageHandlers.bridge.postMessage({ action, ...extra });
 
@@ -9,7 +9,20 @@ let busy = false;
 let current = null;      // { el, raw } for the assistant message being streamed
 let renderQueued = false;
 let aboutText = "", showAboutHint = false;
-const emptyTemplate = $("empty") ? $("empty").cloneNode(true) : null;
+const emptyTemplate = $("empty").cloneNode(true);
+
+// make("div", "chip", "text"): an element with a class and plain text.
+function make(tag, cls, text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text) el.textContent = text;
+  return el;
+}
+const icon = (name) => {
+  const t = document.createElement("template");
+  t.innerHTML = `<svg><use href="#i-${name}"/></svg>`;
+  return t.content.firstChild;
+};
 
 // ---------- Markdown + math ----------
 
@@ -30,7 +43,7 @@ function renderMarkdown(src) {
     .replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => keepMath(t, true))
     .replace(/\\\[([\s\S]+?)\\\]/g, (_, t) => keepMath(t, true))
     .replace(/\\\(([\s\S]+?)\\\)/g, (_, t) => keepMath(t, false))
-    .replace(/(^|[^\\$])\$(?!\s)((?:\\.|[^$\\\n])+?)(?<!\s)\$(?!\d)/g, (_, pre, t) => pre + keepMath(t, false));
+    .replace(/(^|[^\\$])\$(?!\s)((?:\\[\s\S]|[^$\\\n]|\n(?!\s*\n))+?)(?<!\s)\$(?!\d)/g, (_, pre, t) => pre + keepMath(t, false));
   src = src.replace(/\u0000C(\d+)\u0000/g, (_, i) => code[+i]);
 
   let html = DOMPurify.sanitize(marked.parse(src));
@@ -53,45 +66,43 @@ function scrollToEnd(force = false) {
 
 function addNote(text, err = false) {
   if (!text) return;
-  const n = document.createElement("div");
-  n.className = "note" + (err ? " err" : "");
-  n.textContent = text;
-  log.appendChild(n);
+  log.appendChild(make("div", "note" + (err ? " err" : ""), text));
   scrollToEnd(true);
 }
 
-function hideEmpty() { const e = $("empty"); if (e) e.remove(); }
-
 function addUserMessage(text, atts) {
-  hideEmpty();
-  const el = document.createElement("div");
-  el.className = "msg user";
+  if ($("empty")) $("empty").remove();
+  const el = make("div", "msg user");
   if (atts.length) {
-    const box = document.createElement("div");
-    box.className = "atts";
+    const box = make("div", "atts");
     for (const a of atts) {
-      if (a.thumb) { const img = document.createElement("img"); img.src = a.thumb; box.appendChild(img); }
-      else { const s = document.createElement("span"); s.textContent = (a.kind === "link" ? "🔗 " : "📄 ") + a.name; box.appendChild(s); }
+      if (a.thumb) { const img = make("img"); img.src = a.thumb; box.appendChild(img); }
+      else box.appendChild(make("span", "", a.name));
     }
     el.appendChild(box);
   }
-  const t = document.createElement("div");
-  t.textContent = text || "Explain this.";
-  el.appendChild(t);
+  el.appendChild(make("div", "", text || "Explain this."));
   log.appendChild(el);
   scrollToEnd(true);
 }
 
-function addAutoShot(thumb, caption) {
-  const el = document.createElement("div");
-  el.className = "autoshot";
-  const img = document.createElement("img");
-  img.src = thumb;
-  const cap = document.createElement("span");
-  cap.textContent = "📸 Claude took a screenshot: " + caption.replace(/^Screenshot of /, "");
-  el.append(img, cap);
+// One line for each thing Claude read, looked at or noted, so nothing happens unseen.
+function addActivity(text, thumbs) {
+  const el = make("div", "activity");
+  const label = make("span", "", text);
+  label.title = text;
+  el.appendChild(label);
+  for (const t of thumbs || []) { const img = make("img"); img.src = t; el.appendChild(img); }
   if (current) log.insertBefore(el, current.el); else log.appendChild(el);
-  scrollToEnd(true);
+  scrollToEnd();
+}
+
+// A finished answer, with a button that copies its Markdown and TeX source.
+function finishAnswer(el, raw) {
+  el.innerHTML = renderMarkdown(raw);
+  const b = make("button", "copy", "Copy");
+  b.onclick = () => { bridge("copy", { text: raw }); b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1200); };
+  el.appendChild(b);
 }
 
 function startAssistant() {
@@ -129,26 +140,37 @@ function queueRender() {
 
 function setBusy(b) {
   busy = b;
-  $("btn-send").textContent = b ? "Stop" : "Send";
+  $("btn-send").querySelector("use").setAttribute("href", b ? "#i-stop" : "#i-send");
+  $("btn-send").title = b ? "Stop" : "Send (Enter)";
+  $("btn-send").setAttribute("aria-label", b ? "Stop" : "Send");
 }
 
 function renderChips(items) {
   chips.innerHTML = "";
   for (const a of items) {
-    const c = document.createElement("div");
-    c.className = "chip";
-    if (a.thumb) { const img = document.createElement("img"); img.src = a.thumb; c.appendChild(img); }
-    const n = document.createElement("span");
-    n.className = "name";
-    n.textContent = (a.kind === "pdf" ? "📄 " : a.kind === "link" ? "🔗 " : a.kind === "text" ? "📝 " : "") + a.name;
+    const c = make("div", "chip");
+    if (a.thumb) { const img = make("img"); img.src = a.thumb; c.appendChild(img); }
+    else c.appendChild(icon(a.kind === "link" ? "web" : "doc"));
+    const n = make("span", "name", a.name);
     n.title = a.name;
-    c.appendChild(n);
-    const x = document.createElement("button");
-    x.className = "x"; x.textContent = "×"; x.title = "Remove";
+    const x = make("button", "icon");
+    x.title = "Remove";
+    x.appendChild(icon("close"));
     x.onclick = () => bridge("removeAttachment", { id: a.id });
-    c.appendChild(x);
+    c.append(n, x);
     chips.appendChild(c);
   }
+}
+
+// How much of the conversation is re-read with every question. Quiet until it matters.
+function renderMeter(tokens) {
+  const m = $("meter");
+  m.hidden = tokens < 30000;
+  if (m.hidden) return;
+  m.textContent = `Each question now re-reads ${Math.round(tokens / 1000)}k tokens. `;
+  const b = make("button", "", "Start fresh");
+  b.onclick = () => bridge("newChat");
+  m.append(b, " when you change topic.");
 }
 
 // ---------- Events from Swift ----------
@@ -158,7 +180,8 @@ window.App = {
     switch (ev.type) {
       case "config":
         if (!document.body.classList.contains("resizing")) setFooterHeight(ev.footerHeight || null, false);
-        $("cfg").textContent = ev.found ? "" : "Claude Code not found";
+        $("doc").classList.toggle("err", !ev.found);
+        if (!ev.found) $("doc").textContent = "Claude Code not found";
         $("sel-model").value = ev.modelID;
         $("sel-effort").value = ev.effort;
         $("btn-web").classList.toggle("on", !!ev.web);
@@ -167,6 +190,9 @@ window.App = {
         updateAboutHint();
         break;
       case "openAbout": openAbout(ev.text); break;
+      case "document": if (!$("doc").classList.contains("err")) $("doc").textContent = $("doc").title = ev.title || ""; break;
+      case "context": renderMeter(ev.tokens); break;
+      case "memory": renderMemory(ev.on, ev.items); break;
       case "focus": input.focus(); break;
       case "attachments": renderChips(ev.items); break;
       case "userMessage": addUserMessage(ev.text, ev.attachments); break;
@@ -176,23 +202,20 @@ window.App = {
       case "status": setActivity(ev.text); break;
       case "assistantEnd":
         if (current) {
-          current.el.innerHTML = renderMarkdown(current.raw);
-          if (!current.raw.trim()) current.el.remove();
+          if (current.raw.trim()) finishAnswer(current.el, current.raw); else current.el.remove();
           current = null;
         }
-        statusEl.textContent = "";
         addNote(ev.note, ev.stopped);
         setBusy(false);
         break;
-      case "autoShot": addAutoShot(ev.thumb, ev.caption); break;
+      case "activity": addActivity(ev.text, ev.thumbs); break;
       case "notice": addNote(ev.text); break;
       case "error": addNote(ev.text, true); break;
       case "savedState": {
         const b = $("btn-star");
-        b.textContent = ev.on ? "★" : "☆";
         b.classList.toggle("on", ev.on);
         b.disabled = !ev.on && !ev.canSave;
-        b.title = ev.on ? "Saved. Click to remove from saved chats" : "Save this chat";
+        b.title = ev.on ? "Saved. Click to remove it from saved chats" : "Save this chat";
         break;
       }
       case "savedList": renderHistory(ev.items, ev.current); break;
@@ -203,25 +226,26 @@ window.App = {
         current = null; setBusy(false);
         for (const it of ev.items) {
           if (it.role === "user") addUserMessage(it.text, it.attachments || []);
-          else if (it.role === "shot") addAutoShot(it.thumb, it.caption);
+          else if (it.role === "activity") addActivity(it.text, it.thumbs);
+          else if (it.role === "shot") addActivity(it.caption, [it.thumb]);   // saved by 0.1
           else if (it.role === "assistant") {
             if (it.text && it.text.trim()) {
-              const el = document.createElement("div");
-              el.className = "msg assistant";
-              el.innerHTML = renderMarkdown(it.text);
+              const el = make("div", "msg assistant");
+              finishAnswer(el, it.text);
               log.appendChild(el);
             }
             addNote(it.note, it.stopped);
           }
         }
-        addNote("Saved chat reopened. Your next message continues it (the first reply re-reads the conversation).");
+        addNote("Saved chat reopened. Your next message continues it.");
         input.focus();
         break;
       case "cleared":
         log.innerHTML = "";
-        if (emptyTemplate) { log.appendChild(emptyTemplate.cloneNode(true)); updateAboutHint(); }
-        current = null; setBusy(false); statusEl.textContent = "";
-        addNote("New conversation.");
+        log.appendChild(emptyTemplate.cloneNode(true));
+        updateAboutHint();
+        renderMeter(0);
+        current = null; setBusy(false);
         input.focus();
         break;
     }
@@ -237,7 +261,7 @@ const splitter = $("splitter");
 let footerH = null;   // null = automatic (grows with the text)
 
 function clampFooter(h) {
-  return Math.max(90, Math.min(h, window.innerHeight - 120));
+  return Math.max(96, Math.min(h, window.innerHeight - 120));
 }
 
 function setFooterHeight(h, save = true) {
@@ -287,13 +311,22 @@ function submit() {
   autosize();
 }
 
+// The buttons of the empty state.
+log.addEventListener("click", (e) => {
+  const b = e.target.closest(".starters button");
+  if (!b || busy) return;
+  if (b.dataset.act) bridge(b.dataset.act); else bridge("send", { text: b.dataset.ask });
+});
+
 input.addEventListener("keydown", (e) => {
   // keyCode 229 = Enter that confirms input-method (e.g. Pinyin) text; don't send on it.
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); submit(); }
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !$("about").hidden) { e.preventDefault(); closeAbout(); return; }
-  if (e.key === "Escape") { e.preventDefault(); bridge("collapse"); }
+  if (e.key === "Escape") {
+    e.preventDefault();
+    if (document.querySelector(".sheet:not([hidden])")) closeSheets(); else bridge("collapse");
+  }
   if (e.metaKey && e.key.toLowerCase() === "n") { e.preventDefault(); bridge("newChat"); }
 });
 
@@ -301,15 +334,16 @@ $("sel-model").onchange = (e) => bridge("setSetting", { key: "model", value: e.t
 $("sel-effort").onchange = (e) => bridge("setSetting", { key: "effort", value: e.target.value });
 $("btn-web").onclick = () => bridge("setSetting", { key: "web", value: !$("btn-web").classList.contains("on") });
 $("btn-send").onclick = () => (busy ? bridge("stop") : submit());
-$("btn-new").onclick = () => { $("history").hidden = true; bridge("newChat"); };
+$("btn-new").onclick = () => bridge("newChat");
 $("btn-star").onclick = () => bridge("toggleSaved");
-$("btn-history").onclick = () => {
-  const h = $("history");
-  if (h.hidden) { bridge("listSaved"); h.hidden = false; } else h.hidden = true;
-};
-$("btn-history-close").onclick = () => { $("history").hidden = true; };
+$("btn-history").onclick = () => { bridge("listSaved"); $("history").hidden = false; };
+function closeSheets() {
+  document.querySelectorAll(".sheet").forEach((s) => (s.hidden = true));
+  input.focus();
+}
+document.querySelectorAll(".sheet-close").forEach((b) => (b.onclick = closeSheets));
 
-// ---------- About you ----------
+// ---------- About you, memory ----------
 
 function updateAboutHint() {
   document.querySelectorAll(".about-hint").forEach((h) => { h.hidden = !showAboutHint; });
@@ -322,14 +356,45 @@ function openAbout(text) {
   t.focus();
   t.setSelectionRange(t.value.length, t.value.length);
 }
-function closeAbout() { $("about").hidden = true; input.focus(); }
 function saveAbout() {
   bridge("saveAbout", { text: $("about-text").value });
-  closeAbout();
+  closeSheets();
 }
-$("btn-about-close").onclick = closeAbout;
-$("btn-about-cancel").onclick = closeAbout;
 $("btn-about-save").onclick = saveAbout;
+$("memory-on").onchange = (e) => bridge("setMemory", { on: e.target.checked });
+
+// A row with a title, a subtitle and a delete button that asks once more.
+function listItem(title, sub, onDelete) {
+  const row = make("div", "item");
+  const main = make("div");
+  main.append(make("div", "title", title), make("div", "sub", sub));
+  row.append(main, confirmButton("Delete", onDelete));
+  return row;
+}
+function confirmButton(label, action) {
+  const b = make("button", "", label);
+  b.onclick = (e) => {
+    e.stopPropagation();
+    if (b.classList.contains("armed")) action();
+    else { b.classList.add("armed"); b.textContent = "Confirm"; }
+  };
+  return b;
+}
+
+function renderMemory(on, items) {
+  $("memory-on").checked = on;
+  const box = $("notes");
+  box.innerHTML = "";
+  for (const it of items) {
+    box.appendChild(listItem(it.text, it.paper ? it.title || it.paper : "About you", () => bridge("deleteNote", { id: it.id })));
+  }
+  if (items.length) {
+    const b = confirmButton("Delete all notes", () => bridge("clearNotes"));
+    b.classList.add("clear");
+    box.appendChild(b);
+  } else if (on) box.appendChild(make("div", "empty-list", "No notes yet."));
+}
+
 $("about-text").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveAbout(); }
 });
@@ -341,33 +406,13 @@ log.addEventListener("click", (e) => {
 function renderHistory(items, currentId) {
   const list = $("history-list");
   list.innerHTML = "";
-  if (!items.length) {
-    list.innerHTML = '<div class="history-empty">No saved chats yet. Click ☆ in a chat to keep it.</div>';
-    return;
-  }
+  if (!items.length) list.appendChild(make("div", "empty-list", "Nothing saved yet. Chats are deleted when you start a new one, unless you star them."));
   for (const it of items) {
-    const row = document.createElement("div");
-    row.className = "history-row" + (it.id === currentId ? " current" : "");
-    const main = document.createElement("div");
-    main.className = "history-main";
-    const t = document.createElement("div");
-    t.className = "history-title";
-    t.textContent = it.title;
-    const d = document.createElement("div");
-    d.className = "history-date";
-    d.textContent = new Date(it.updated * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) +
-      (it.id === currentId ? " · open now" : "");
-    main.append(t, d);
-    main.onclick = () => bridge("openSaved", { id: it.id });
-    const del = document.createElement("button");
-    del.className = "history-del";
-    del.textContent = "Delete";
-    del.onclick = (e) => {
-      e.stopPropagation();
-      if (del.dataset.armed) bridge("deleteSaved", { id: it.id });
-      else { del.dataset.armed = "1"; del.textContent = "Confirm"; del.classList.add("armed"); }
-    };
-    row.append(main, del);
+    const date = new Date(it.updated * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    const open = it.id === currentId;
+    const row = listItem(it.title, date + (open ? " · open now" : ""), () => bridge("deleteSaved", { id: it.id }));
+    row.classList.toggle("current", open);
+    row.onclick = () => bridge("openSaved", { id: it.id });
     list.appendChild(row);
   }
 }

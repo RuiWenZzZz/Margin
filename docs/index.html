@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Margin — a floating Claude window for reading papers</title>
+<link rel="icon" type="image/png" href="icon.png">
 <meta name="description" content="Margin is a free, open-source Mac app: a floating bubble beside your PDF viewer or browser for asking Claude about the paper you are reading. Runs on Claude Code with your Claude subscription.">
 <style>
   :root {
@@ -21,10 +22,7 @@
   h1 { font-size: 44px; line-height: 1.1; margin: 18px 0 12px; letter-spacing: -0.02em; }
   h2 { font-size: 26px; margin: 56px 0 14px; letter-spacing: -0.01em; }
   .lede { font-size: 20px; color: var(--muted); max-width: 640px; margin: 0; }
-  .orb { width: 56px; height: 56px; border-radius: 50%;
-         background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.65), transparent 38%),
-                     linear-gradient(135deg, var(--accent3), var(--accent) 50%, var(--accent2));
-         box-shadow: 0 8px 28px rgba(124,108,255,.45); }
+  .appicon { display: block; width: 96px; height: 96px; margin-left: -8px; }
   .buttons { display: flex; gap: 12px; flex-wrap: wrap; margin: 28px 0 8px; }
   .btn { display: inline-block; padding: 11px 20px; border-radius: 999px; text-decoration: none;
          font-weight: 600; font-size: 16px; border: 1px solid var(--line); color: var(--fg); background: var(--card); }
@@ -52,7 +50,7 @@
 </head>
 <body>
 <main>
-  <div class="orb" aria-hidden="true"></div>
+  <img class="appicon" src="icon.png" alt="">
   <h1>Margin</h1>
   <p class="lede">A floating Claude window for reading papers on the Mac. Ask about the equation, lemma or figure in front of you, or the whole paper, without leaving your PDF.</p>
 
@@ -70,11 +68,11 @@
   <div class="grid">
     <div class="card"><h3>Floats beside your paper</h3><p>A small bubble on top of Preview, Skim or your browser. Click it or press <kbd>⌥⌘K</kbd> to open the chat; click elsewhere and it shrinks back. It fades to near-transparent when your mouse leaves.</p></div>
     <div class="card"><h3>Sees what you see</h3><p>Drag over an equation with <kbd>⌥⌘J</kbd> to attach it. Claude can also take one screenshot of your reading window itself when a question needs it.</p></div>
-    <div class="card"><h3>Reads the whole paper</h3><p>Margin extracts the text of the PDF or web page you are reading (arXiv included), and Claude reads as much as the question needs.</p></div>
+    <div class="card"><h3>Reads what the question needs</h3><p>Claude searches the PDF or web page you are reading (arXiv included), reads a few pages or all of it, and looks at a page as an image when formulas or figures matter. The chat shows what it read.</p></div>
     <div class="card"><h3>Math that renders</h3><p>Answers come back as Markdown with KaTeX, so formulas are typeset, not raw TeX.</p></div>
-    <div class="card"><h3>One-click settings</h3><p>Switch between Opus, Sonnet and Haiku, set the thinking effort, and turn web search on or off above the text box.</p></div>
+    <div class="card"><h3>One-click settings</h3><p>Switch between Opus, Sonnet and Haiku, set the thinking effort, and turn web search on or off under the text box.</p></div>
     <div class="card"><h3>Knows your background</h3><p>Tell it your field once ("PhD student in number theory, new to physics") and answers are pitched at your level.</p></div>
-    <div class="card"><h3>Keeps what matters</h3><p>Chats are discarded by default; star the ones you want to keep and continue them later.</p></div>
+    <div class="card"><h3>Keeps only what you choose</h3><p>Chats are deleted by default; star the ones you want to continue later. Optional memory keeps short notes on your Mac that you can read and delete.</p></div>
   </div>
 
   <h2>Is it for you?</h2>
@@ -84,7 +82,7 @@
       <ul>
         <li>No copying passages into a browser tab.</li>
         <li>Runs on your existing Claude subscription: no API key, no per-token bills.</li>
-        <li>Reads full papers, but is careful with screenshots and usage.</li>
+        <li>Reads full papers, but never sends more than the question needs.</li>
         <li>Short, precise default answers aimed at researchers; you can rewrite the instructions.</li>
         <li>Small native app, no account, no telemetry.</li>
       </ul>
@@ -95,7 +93,7 @@
         <li>Mac only.</li>
         <li>Needs Claude Code and a plan that includes it; questions use your normal Claude usage.</li>
         <li>Not notarized by Apple, so the first launch needs one extra click.</li>
-        <li>No OCR: scanned PDFs can only be read through screenshots.</li>
+        <li>Scanned PDFs can't be searched; Claude views a few pages per question as images.</li>
         <li>Automatic document detection works in Preview, Skim, Safari and Chromium browsers.</li>
       </ul>
     </div>
