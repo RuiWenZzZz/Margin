@@ -36,7 +36,7 @@ Margin runs on [Claude Code](https://claude.com/claude-code) with your existing 
 - Uses the Claude subscription you already have. Under the hood it is the same Claude Code you would run in a terminal, with a small set of reading tools.
 - It can read a full paper, not only the visible page, and is careful about how much it reads.
 - Proper math rendering. The default instructions are tuned for research reading: short, anchored to the passage, no unrequested "checking" of the paper.
-- Free, open source (MIT), small (about 1 MB download), native Mac app.
+- Free, open source (MIT), small (about 2 MB download), native Mac app.
 
 **Cons and limitations**
 

@@ -223,25 +223,26 @@ enum Look {
         CGColor(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
                 blue: CGFloat(hex & 0xFF) / 255, alpha: a)
     }
-    static let orbColors = [rgb(0x8B5CF6), rgb(0x6366F1), rgb(0x22D3EE)]
-    static let glow = rgb(0x7C6CFF)
+    /// The colors of web/style.css: --band, --coral and --page.
+    static let band = rgb(0x1D3FC4), bandDark = rgb(0x1B2F86), coral = rgb(0xFF7A66)
+    static func panelColor(dark: Bool) -> CGColor { dark ? rgb(0x12141F) : rgb(0xFFFFFF) }
+    static let orbColors = [band, band, band]   // three, to morph into the panel's colors
+    static let shadow = rgb(0x171A2B)
+    static let shadowOpacity: Float = 0.34
     static let orbDiameter: CGFloat = 44
     static let bubbleWindow: CGFloat = 72
-    /// Matches the chat page background (web/style.css).
-    static func panelColor(dark: Bool) -> CGColor { dark ? rgb(0x1E1F22) : rgb(0xFBFBFA) }
     static let ease = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1.0)
 }
 
-/// The minimized state: a glowing gradient orb with a sparkle. Shows a spinning ring
-/// while Claude is answering and a dot when a reply arrived while minimized.
+/// The minimized state: a blue disc with lines of text and a coral dot in their margin. Shows a
+/// spinning ring while Claude is answering and a dot when a reply arrived while minimized.
 final class BubbleView: NSView {
     var onClick: (() -> Void)?
     var onMoved: ((NSPoint) -> Void)?
     var onDropFiles: (([URL]) -> Void)?
 
-    private let container = CALayer()      // carries the glow and hover/press scale
+    private let container = CALayer()      // carries the shadow and hover/press scale
     private let orb = CAGradientLayer()
-    private let shine = CAGradientLayer()
     private let glyph = CALayer()
     private let ring = CAGradientLayer()
     private let dot = CALayer()
@@ -278,17 +279,17 @@ final class BubbleView: NSView {
         let orbRect = CGRect(x: (frame.width - d) / 2, y: (frame.height - d) / 2, width: d, height: d)
 
         container.frame = orbRect
-        container.shadowColor = Look.glow
-        container.shadowOpacity = 0.55
-        container.shadowRadius = 9
-        container.shadowOffset = .zero
+        container.shadowColor = Look.shadow
+        container.shadowOpacity = Look.shadowOpacity
+        container.shadowRadius = 6
+        container.shadowOffset = CGSize(width: 0, height: -2)
         container.shadowPath = CGPath(ellipseIn: CGRect(x: 0, y: 0, width: d, height: d), transform: nil)
         layer?.addSublayer(container)
 
         // Busy ring: a conic gradient clipped to a thin circle just outside the orb.
         let rr = d + 10
         ring.type = .conic
-        ring.colors = [Look.rgb(0x22D3EE), Look.rgb(0x8B5CF6), Look.rgb(0x8B5CF6, 0), Look.rgb(0x22D3EE)]
+        ring.colors = [Look.coral, Look.coral, Look.rgb(0xFF7A66, 0), Look.coral]
         ring.startPoint = CGPoint(x: 0.5, y: 0.5)
         ring.endPoint = CGPoint(x: 1, y: 0.5)
         ring.frame = CGRect(x: -5, y: -5, width: rr, height: rr)
@@ -307,51 +308,31 @@ final class BubbleView: NSView {
         orb.endPoint = CGPoint(x: 1, y: 0)
         orb.cornerRadius = d / 2
         orb.masksToBounds = true
-        orb.borderWidth = 1
-        orb.borderColor = Look.rgb(0xFFFFFF, 0.28)
+        orb.borderWidth = 2
+        orb.borderColor = .white
         container.addSublayer(orb)
 
-        // Slow drift of the gradient so the orb feels alive without being distracting.
-        let drift = CAKeyframeAnimation(keyPath: "startPoint")
-        drift.values = [CGPoint(x: 0, y: 1), CGPoint(x: 0.6, y: 1), CGPoint(x: 0, y: 0.4), CGPoint(x: 0, y: 1)]
-        let drift2 = CAKeyframeAnimation(keyPath: "endPoint")
-        drift2.values = [CGPoint(x: 1, y: 0), CGPoint(x: 0.4, y: 0), CGPoint(x: 1, y: 0.6), CGPoint(x: 1, y: 0)]
-        for a in [drift, drift2] {
-            a.duration = 9
-            a.repeatCount = .infinity
-            a.calculationMode = .cubic
-            orb.add(a, forKey: a.keyPath)
+        // Three lines of text, and a coral dot beside the middle one.
+        glyph.frame = orb.bounds
+        let marks: [(CGRect, CGColor)] = [
+            (CGRect(x: 10.5, y: 27.6, width: 14, height: 2.8), .white),
+            (CGRect(x: 10.5, y: 20.6, width: 11, height: 2.8), .white),
+            (CGRect(x: 10.5, y: 13.6, width: 14, height: 2.8), .white),
+            (CGRect(x: 25.5, y: 17.5, width: 9, height: 9), Look.coral),
+        ]
+        for (rect, color) in marks {
+            let mark = CALayer()
+            mark.frame = rect
+            mark.backgroundColor = color
+            mark.cornerRadius = rect.height / 2
+            glyph.addSublayer(mark)
         }
-
-        // Glassy highlight on the upper half.
-        shine.colors = [Look.rgb(0xFFFFFF, 0.42), Look.rgb(0xFFFFFF, 0)]
-        shine.startPoint = CGPoint(x: 0.5, y: 1)
-        shine.endPoint = CGPoint(x: 0.5, y: 0)
-        shine.frame = CGRect(x: d * 0.14, y: d * 0.46, width: d * 0.72, height: d * 0.46)
-        let shineMask = CAShapeLayer()
-        shineMask.path = CGPath(ellipseIn: shine.bounds, transform: nil)
-        shine.mask = shineMask
-        orb.addSublayer(shine)
-
-        let cfg = NSImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
-            .applying(NSImage.SymbolConfiguration(paletteColors: [.white]))
-        if let img = NSImage(systemSymbolName: "sparkle", accessibilityDescription: "Margin")?
-            .withSymbolConfiguration(cfg) {
-            let s = img.size
-            glyph.frame = CGRect(x: (d - s.width) / 2, y: (d - s.height) / 2, width: s.width, height: s.height)
-            glyph.contents = img
-            glyph.contentsGravity = .resizeAspect
-            glyph.shadowColor = Look.rgb(0x1E1B4B)
-            glyph.shadowOpacity = 0.35
-            glyph.shadowRadius = 2
-            glyph.shadowOffset = CGSize(width: 0, height: -1)
-            orb.addSublayer(glyph)
-        }
+        orb.addSublayer(glyph)
 
         // "Reply ready" dot.
         dot.frame = CGRect(x: d - 12, y: d - 12, width: 12, height: 12)
         dot.cornerRadius = 6
-        dot.backgroundColor = Look.rgb(0x34D399)
+        dot.backgroundColor = Look.coral
         dot.borderColor = .white
         dot.borderWidth = 2
         dot.opacity = 0
@@ -362,7 +343,7 @@ final class BubbleView: NSView {
     override var wantsUpdateLayer: Bool { true }
     override func viewDidChangeBackingProperties() {
         let scale = window?.backingScaleFactor ?? 2
-        for l in [glyph, orb, shine, ring, dot, container] { l.contentsScale = scale }
+        for l in [glyph, orb, ring, dot, container] { l.contentsScale = scale }
     }
 
     // MARK: Animation helpers
@@ -443,7 +424,7 @@ final class BubbleView: NSView {
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        // Only the orb itself is clickable; the glow margin lets clicks fall through.
+        // Only the orb itself is clickable; the margin around it lets clicks fall through.
         let p = convert(point, from: superview)
         let c = NSPoint(x: bounds.midX, y: bounds.midY)
         return hypot(p.x - c.x, p.y - c.y) <= Look.orbDiameter / 2 + 4 ? self : nil
@@ -493,7 +474,7 @@ final class Morph {
         shape.startPoint = CGPoint(x: 0, y: 1)
         shape.endPoint = CGPoint(x: 1, y: 0)
         shape.masksToBounds = false
-        shape.shadowColor = Look.glow
+        shape.shadowColor = Look.shadow
         shape.shadowOffset = .zero
         v.layer?.addSublayer(shape)
     }
@@ -1038,7 +1019,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         bubble.keyable = false
         bubble.isOpaque = false
         bubble.backgroundColor = .clear
-        bubble.hasShadow = false   // the orb draws its own glow
+        bubble.hasShadow = false   // the orb draws its own shadow
         bubble.level = .floating
         bubble.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         bubble.hidesOnDeactivate = false
@@ -1062,6 +1043,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                              styleMask: [.titled, .closable, .resizable, .utilityWindow, .nonactivatingPanel],
                              backing: .buffered, defer: false)
         chat.title = "Margin"
+        // The title bar continues the blue band at the top of the page, which shows the title.
+        chat.titlebarAppearsTransparent = true
+        chat.titleVisibility = .hidden
+        chat.titlebarSeparatorStyle = .none
+        chat.backgroundColor = NSColor(name: nil) { appearance in
+            let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            return NSColor(cgColor: dark ? Look.bandDark : Look.band) ?? .windowBackgroundColor
+        }
         chat.level = .floating
         chat.isFloatingPanel = true
         chat.hidesOnDeactivate = false
@@ -1165,7 +1154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         return .init(rect: chat.frame, colors: [bg, bg, bg], radius: 12, glow: 0.18)
     }
     var orbState: Morph.State {
-        .init(rect: bubbleView.orbScreenRect, colors: Look.orbColors, radius: Look.orbDiameter / 2, glow: 0.55)
+        .init(rect: bubbleView.orbScreenRect, colors: Look.orbColors, radius: Look.orbDiameter / 2, glow: Look.shadowOpacity)
     }
 
     func expand() {

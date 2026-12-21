@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- New look, matching [ruiwenzzzz.github.io](https://ruiwenzzzz.github.io/): STIX Two type, a solid blue band, coral for highlights. The bubble, the app icon and the project page follow it. Everything works as before.
+
 ## 0.2.0
 
 **Reading**
