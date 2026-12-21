@@ -17,7 +17,8 @@ Margin runs on [Claude Code](https://claude.com/claude-code) with your existing 
 - **Quick settings.** Model (Opus, Sonnet or Haiku), thinking effort and web search are one click away above the text box.
 - **Keep the chats you care about.** Conversations are discarded by default. Click ☆ to save one, and reopen it later from History to continue it.
 - **Drop files in.** Drop or paste PDFs and images onto the panel or the bubble.
-- **Your own instructions.** The default style is short and precise answers for researchers. You can rewrite it in plain text (menu → Edit Instructions…).
+- **Tell it who you are.** Write a sentence or two about your field and background (menu → **About You…**), for example "PhD student in number theory, new to physics", and answers are pitched at your level.
+- **Your own instructions.** The default style is short and precise answers for researchers. For full control, rewrite the instructions in plain text (menu → Edit Instructions…).
 
 ## Is it for you?
 
@@ -89,6 +90,8 @@ macOS asks for two permissions the first time each feature is used. Both are opt
 
 After granting Screen Recording, quit and reopen Margin (macOS requires this).
 
+Then tell Margin about yourself: open the menu (⋯ in the panel, or the menu-bar icon) and choose **About You…**. A sentence about your field and what you are comfortable with is enough. You can change it any time; it applies from your next message.
+
 ## Using it
 
 | | |
@@ -100,7 +103,7 @@ After granting Screen Recording, quit and reopen Margin (macOS requires this).
 | **Region**, **Screen** | Attach a screenshot |
 | **Document** | Attach the paper or page you are reading |
 | ☆ | Save this conversation; **History** lists saved ones |
-| ⋯ menu | Model, thinking effort, fading and its opacity, minimize-on-click-outside, automatic screenshots, web search, Edit Instructions… |
+| ⋯ menu | Model, thinking effort, fading and its opacity, minimize-on-click-outside, automatic screenshots, web search, About You…, Edit Instructions… |
 
 The bubble can be dragged anywhere and remembers its position. Right-click it for the menu.
 
@@ -120,7 +123,7 @@ Margin deliberately ignores any `ANTHROPIC_API_KEY` in your environment, so it n
 
 - Margin has no server, account, analytics or telemetry.
 - Your questions, and the screenshots and documents you attach or that Claude reads, are sent to Anthropic through your own Claude Code, exactly as if you had used Claude Code yourself. Anthropic's privacy terms for your plan apply.
-- Locally, Margin keeps its settings, your instructions (`~/Library/Application Support/Margin/instructions.md`), saved chats (`…/Margin/saved/`) and a debug log of Claude Code's output (`…/Margin/claude-code.log`). Unsaved conversations are deleted when you start a new chat or quit.
+- Locally, Margin keeps its settings (including your "About you" text), your instructions (`~/Library/Application Support/Margin/instructions.md`), saved chats (`…/Margin/saved/`) and a debug log of Claude Code's output (`…/Margin/claude-code.log`). Unsaved conversations are deleted when you start a new chat or quit.
 
 ## Troubleshooting
 
@@ -148,7 +151,7 @@ You can also reset its permissions in System Settings → Privacy & Security.
 For the curious and for contributors:
 
 - **App**: a single Swift/AppKit file (`Sources/main.swift`) with a floating `NSPanel` hosting a WKWebView chat UI (`web/`: plain HTML/CSS/JS with vendored KaTeX, marked and DOMPurify). There is no Xcode project; `build.sh` calls `swiftc` directly.
-- **Backend**: one long-running `claude -p --input-format stream-json --output-format stream-json` process per conversation. It uses its own working directory, its own system prompt (`instructions.md` plus a few rules about the tools), and `--setting-sources ""` so your Claude Code projects, CLAUDE.md files and other MCP servers are not loaded. Changing the model or effort restarts the process with `--resume`, so the conversation continues.
+- **Backend**: one long-running `claude -p --input-format stream-json --output-format stream-json` process per conversation. It uses its own working directory, its own system prompt (`instructions.md`, then your "About you" text, then a few rules about the tools; print it with `Margin.app/Contents/MacOS/Margin --print-system-prompt`), and `--setting-sources ""` so your Claude Code projects, CLAUDE.md files and other MCP servers are not loaded. Changing the model or effort restarts the process with `--resume`, so the conversation continues.
 - **Tools**: Margin's own binary doubles as an MCP server (`Margin --mcp`) providing:
   - `read_document`: text extraction with PDFKit, in pieces small enough for Claude Code to accept whole, with a reading cursor so "continue" picks up where it stopped;
   - `screenshot`: the front window of your reading app, at most one per question.

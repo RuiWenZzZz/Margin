@@ -8,6 +8,8 @@ const bridge = (action, extra = {}) =>
 let busy = false;
 let current = null;      // { el, raw } for the assistant message being streamed
 let renderQueued = false;
+let aboutText = "", showAboutHint = false;
+const emptyTemplate = $("empty") ? $("empty").cloneNode(true) : null;
 
 // ---------- Markdown + math ----------
 
@@ -160,7 +162,11 @@ window.App = {
         $("sel-model").value = ev.modelID;
         $("sel-effort").value = ev.effort;
         $("btn-web").classList.toggle("on", !!ev.web);
+        aboutText = ev.about || "";
+        showAboutHint = !aboutText && !ev.customized;
+        updateAboutHint();
         break;
+      case "openAbout": openAbout(ev.text); break;
       case "focus": input.focus(); break;
       case "attachments": renderChips(ev.items); break;
       case "userMessage": addUserMessage(ev.text, ev.attachments); break;
@@ -213,6 +219,7 @@ window.App = {
         break;
       case "cleared":
         log.innerHTML = "";
+        if (emptyTemplate) { log.appendChild(emptyTemplate.cloneNode(true)); updateAboutHint(); }
         current = null; setBusy(false); statusEl.textContent = "";
         addNote("New conversation.");
         input.focus();
@@ -285,6 +292,7 @@ input.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); submit(); }
 });
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("about").hidden) { e.preventDefault(); closeAbout(); return; }
   if (e.key === "Escape") { e.preventDefault(); bridge("collapse"); }
   if (e.metaKey && e.key.toLowerCase() === "n") { e.preventDefault(); bridge("newChat"); }
 });
@@ -300,6 +308,35 @@ $("btn-history").onclick = () => {
   if (h.hidden) { bridge("listSaved"); h.hidden = false; } else h.hidden = true;
 };
 $("btn-history-close").onclick = () => { $("history").hidden = true; };
+
+// ---------- About you ----------
+
+function updateAboutHint() {
+  document.querySelectorAll(".about-hint").forEach((h) => { h.hidden = !showAboutHint; });
+}
+function openAbout(text) {
+  $("history").hidden = true;
+  const t = $("about-text");
+  t.value = text != null ? text : aboutText;
+  $("about").hidden = false;
+  t.focus();
+  t.setSelectionRange(t.value.length, t.value.length);
+}
+function closeAbout() { $("about").hidden = true; input.focus(); }
+function saveAbout() {
+  bridge("saveAbout", { text: $("about-text").value });
+  closeAbout();
+}
+$("btn-about-close").onclick = closeAbout;
+$("btn-about-cancel").onclick = closeAbout;
+$("btn-about-save").onclick = saveAbout;
+$("about-text").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveAbout(); }
+});
+// The hint link lives in the empty state, which is re-created on New Conversation.
+log.addEventListener("click", (e) => {
+  if (e.target.closest(".about-link")) { e.preventDefault(); openAbout(); }
+});
 
 function renderHistory(items, currentId) {
   const list = $("history-list");

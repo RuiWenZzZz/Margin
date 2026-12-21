@@ -185,6 +185,21 @@ button.star.on { color: #f5b301; }
   background: var(--bg); display: flex; flex-direction: column;
 }
 #history[hidden] { display: none; }
+#about {
+  position: fixed; top: 39px; left: 0; right: 0; bottom: 0; z-index: 6;
+  background: var(--bg); display: flex; flex-direction: column;
+}
+#about[hidden] { display: none; }
+.about-body { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+.about-body p { margin: 0; color: var(--muted); font-size: 13px; }
+#about-text {
+  width: 100%; resize: vertical; min-height: 90px; font: inherit; font-size: 13px; line-height: 1.45;
+  color: var(--fg); background: var(--chip); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+}
+#about-text:focus { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 0; }
+.about-body .row { display: flex; align-items: center; gap: 8px; }
+.about-note { font-size: 11.5px; color: var(--muted); }
+.about-hint a, .about-link { color: var(--accent); cursor: pointer; }
 .history-head { display: flex; align-items: center; padding: 10px 14px 6px; }
 #history-list { overflow-y: auto; padding: 0 8px 12px; }
 .history-empty { color: var(--muted); padding: 10px 6px; font-size: 13px; }

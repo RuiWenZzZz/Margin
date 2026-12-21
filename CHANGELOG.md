@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- **About you**: a new menu item where you describe your field and background in a sentence or two. Margin adds it to Claude's instructions, so answers are pitched at your level without editing the instructions file. It applies from your next message. The empty chat shows a hint until you set it.
+- Edit Instructions… now opens the file in TextEdit when no app is set for `.md` files.
+- New Conversation shows the start-up help again.
+
 ## 0.1.0
 
 First public release.

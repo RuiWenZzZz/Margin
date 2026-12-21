@@ -25,6 +25,12 @@ enum Settings {
         set { d.set(newValue, forKey: "effort") }
     }
     /// Opacity of the panel while faded (0.03–0.7).
+    /// The user's own description of their field and background ("About You…"), added to the
+    /// system prompt so answers are pitched at the right level. Empty means not set.
+    static var aboutUser: String {
+        get { UserDefaults.standard.string(forKey: "aboutUser") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "aboutUser") }
+    }
     static var fadedAlpha: Double {
         get { UserDefaults.standard.object(forKey: "fadedAlpha") as? Double ?? 0.1 }
         set { UserDefaults.standard.set(newValue, forKey: "fadedAlpha") }
@@ -154,6 +160,23 @@ Length: keep replies short by default. A summary of a paper is about 150 to 300 
 
 Formatting: your reply is rendered as Markdown with KaTeX. Write inline math as $...$ and display math as $$...$$. KaTeX has no tikz-cd; for diagrams use \\begin{CD}...\\end{CD}, an array, or words.
 """
+
+/// True when the user has changed instructions.md from the shipped default.
+func instructionsCustomized() -> Bool {
+    loadInstructions().trimmingCharacters(in: .whitespacesAndNewlines)
+        != defaultInstructions.trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+/// The full system prompt: the user's instructions, their "About you" text, and the tool rules.
+func systemPrompt() -> String {
+    var parts = [loadInstructions()]
+    let about = Settings.aboutUser.trimmingCharacters(in: .whitespacesAndNewlines)
+    if !about.isEmpty {
+        parts.append("About the user, in their own words. Pitch explanations to this background; do not mention it unless it is relevant:\n" + about)
+    }
+    parts.append(toolRules)
+    return parts.joined(separator: "\n\n")
+}
 
 func loadInstructions() -> String {
     if let s = try? String(contentsOf: Paths.instructions, encoding: .utf8),
@@ -716,7 +739,7 @@ final class ClaudeSession {
     var sessionID: String?         // Claude Code's id, from the init event
 
     static var currentSignature: String {
-        "\(Settings.model)|\(Settings.effort)|\(Settings.webTools)|\(Settings.autoScreenshots)"
+        "\(Settings.model)|\(Settings.effort)|\(Settings.webTools)|\(Settings.autoScreenshots)|\(Settings.aboutUser)"
     }
 
     var onEvent: (([String: Any]) -> Void)?   // called on the main queue
@@ -732,7 +755,7 @@ final class ClaudeSession {
             "-p", "--input-format", "stream-json", "--output-format", "stream-json",
             "--verbose", "--include-partial-messages",
             "--model", Settings.model, "--effort", Settings.effort,
-            "--system-prompt", loadInstructions() + "\n\n" + toolRules,
+            "--system-prompt", systemPrompt(),
             "--strict-mcp-config", "--setting-sources", "",
             "--permission-mode", "dontAsk",
         ]
@@ -1055,6 +1078,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         wi.state = Settings.webTools ? .on : .off
         m.addItem(wi)
         m.addItem(.separator())
+        m.addItem(item("About You…", #selector(openAbout)))
         m.addItem(item("Edit Instructions…", #selector(editInstructions)))
         m.addItem(.separator())
         m.addItem(item("Quit Margin", #selector(quit), "q"))
@@ -1240,8 +1264,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func toggleWebTools() { Settings.webTools.toggle(); refreshMenus() }
     @objc func editInstructions() {
         _ = loadInstructions()
-        NSWorkspace.shared.open(Paths.instructions)
+        let url = Paths.instructions
+        // No app registered for .md files on a fresh Mac: open it as plain text in TextEdit.
+        if NSWorkspace.shared.urlForApplication(toOpen: url) == nil,
+           let textEdit = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TextEdit") {
+            NSWorkspace.shared.open([url], withApplicationAt: textEdit, configuration: NSWorkspace.OpenConfiguration())
+        } else {
+            NSWorkspace.shared.open(url)
+        }
         send(["type": "notice", "text": "Instructions opened in your editor. Changes apply to the next new conversation."])
+    }
+
+    /// Opens the "About you" box in the panel (expanding or un-fading it first).
+    @objc func openAbout() {
+        if chat.isVisible {
+            if faded { resetFade() }
+            chat.makeKeyAndOrderFront(nil)
+        } else {
+            expand()
+        }
+        send(["type": "openAbout", "text": Settings.aboutUser])
     }
 
     // MARK: JS bridge
@@ -1277,6 +1319,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     func pushConfig() {
         send(["type": "config", "model": Settings.model.capitalized,
               "effort": Settings.effort, "found": findClaudeBinary() != nil,
+              "about": Settings.aboutUser, "customized": instructionsCustomized(),
               "modelID": Settings.model, "web": Settings.webTools,
               "footerHeight": UserDefaults.standard.double(forKey: "footerHeight")])
     }
@@ -1319,6 +1362,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             default: break
             }
             refreshMenus()
+        case "openAbout": openAbout()
+        case "saveAbout":
+            let text = String((m["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
+            let changed = text != Settings.aboutUser
+            Settings.aboutUser = text
+            pushConfig()
+            if changed {
+                send(["type": "notice", "text": text.isEmpty
+                      ? "About you cleared."
+                      : "Saved. Margin uses this from your next message."])
+            }
         case "saveFooter":
             UserDefaults.standard.set(m["h"] as? Double ?? 0, forKey: "footerHeight")
         case "menu":
@@ -2050,6 +2104,10 @@ enum MCPServer {
 
 // MARK: - Entry point
 
+if CommandLine.arguments.contains("--print-system-prompt") {   // debugging aid
+    print(systemPrompt())
+    exit(0)
+}
 if CommandLine.arguments.contains("--mcp") { MCPServer.run() }
 
 let app = NSApplication.shared

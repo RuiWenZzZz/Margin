@@ -31,6 +31,7 @@
         <li><b>Document</b>: the PDF open in Preview or Skim, or the page open in Safari, Chrome or Arc.</li>
       </ul>
       <p>You can also drop PDFs and images here or onto the bubble, or paste them. Clicking outside the panel minimizes it. <kbd>⌥⌘K</kbd> shows or hides the panel.</p>
+      <p class="about-hint" hidden>Tip: <a href="#" class="about-link">tell Margin your field and background</a> so answers are pitched at your level.</p>
     </div>
   </main>
 
@@ -65,6 +66,19 @@
   <div id="history" hidden>
     <div class="history-head"><b>Saved chats</b><span class="spacer"></span><button id="btn-history-close" class="icon" title="Close">×</button></div>
     <div id="history-list"></div>
+  </div>
+  <div id="about" hidden>
+    <div class="history-head"><b>About you</b><span class="spacer"></span><button id="btn-about-close" class="icon" title="Close">×</button></div>
+    <div class="about-body">
+      <p>Your field and background, in a sentence or two. Margin passes this to Claude so explanations are pitched at the right level.</p>
+      <textarea id="about-text" rows="5" maxlength="2000" placeholder="e.g. PhD student in number theory; comfortable with algebraic geometry, new to physics. Or: experimental biologist, keep the statistics explained."></textarea>
+      <div class="row">
+        <span class="about-note">Applies from your next message. Clear the box to remove it.</span>
+        <span class="spacer"></span>
+        <button id="btn-about-cancel">Cancel</button>
+        <button id="btn-about-save" class="primary">Save</button>
+      </div>
+    </div>
   </div>
   <div id="drop">Drop a PDF or image</div>
   <script src="app.js"></script>
