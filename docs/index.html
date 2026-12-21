@@ -31,6 +31,7 @@
   .shot { margin: 40px 0 0; border: 1px solid var(--line); border-radius: 14px; background: var(--card);
           aspect-ratio: 16 / 10; display: flex; align-items: center; justify-content: center; color: var(--muted);
           overflow: hidden; }
+  .shot.wide { aspect-ratio: 1440 / 770; margin-top: 24px; }
   .shot img, .shot video { width: 100%; height: 100%; object-fit: cover; display: block; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
@@ -60,9 +61,8 @@
   </div>
   <p class="small">Free and open source (MIT). macOS 13 or later. Requires <a href="https://claude.com/claude-code">Claude Code</a> and a Claude plan that includes it.</p>
 
-  <!-- Replace with a screenshot or short screen recording, e.g.
-       <div class="shot"><video src="margin-demo.mp4" autoplay muted loop playsinline></video></div> -->
-  <div class="shot">Screenshot coming soon</div>
+  <div class="shot"><img src="screenshot.png" alt="Margin beside a page of notes, answering a question about a theorem"></div>
+  <p class="small">Margin's panel with a sample document and a sample conversation.</p>
 
   <h2>What it does</h2>
   <div class="grid">
@@ -74,6 +74,9 @@
     <div class="card"><h3>Knows your background</h3><p>Tell it your field once ("PhD student in number theory, new to physics") and answers are pitched at your level.</p></div>
     <div class="card"><h3>Keeps only what you choose</h3><p>Chats are deleted by default; star the ones you want to continue later. Optional memory keeps short notes on your Mac that you can read and delete.</p></div>
   </div>
+
+  <div class="shot wide"><img src="panels.png" alt="The start screen, a chat in dark mode, and the About you and Memory page"></div>
+  <p class="small">The start screen, a chat in dark mode, and "About you" with memory switched on (it is off by default). Sample content.</p>
 
   <h2>Is it for you?</h2>
   <div class="proscons">

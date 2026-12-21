@@ -6,9 +6,9 @@
 
 Margin runs on [Claude Code](https://claude.com/claude-code) with your existing Claude subscription, so there is no API key to set up and no per-token billing.
 
-<!-- Screenshot or short GIF goes here, e.g.:
-![Margin next to a paper in Preview](docs/screenshot.png)
--->
+![Margin beside a page of notes, answering a question about a theorem](docs/screenshot.png)
+
+<sub>Margin's panel with a sample document and a sample conversation.</sub>
 
 ## What it does
 
@@ -23,6 +23,10 @@ Margin runs on [Claude Code](https://claude.com/claude-code) with your existing 
 - **Tell it who you are.** Write a sentence or two about your field and background (menu → **About You & Memory…**), for example "PhD student in number theory, new to physics", and answers are pitched at your level.
 - **Memory, if you want it.** Off by default. When on, Claude may keep a short note about your background, or about where you got to in a paper, for later chats. You can read and delete every note.
 - **Your own instructions.** The default style is short and precise answers for researchers. For full control, rewrite the instructions in plain text (menu → Edit Instructions…).
+
+![The start screen, a chat in dark mode, and the About you and Memory page](docs/panels.png)
+
+<sub>The start screen, a chat in dark mode, and "About you" with memory switched on (it is off by default). Sample content.</sub>
 
 ## Is it for you?
 
