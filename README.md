@@ -6,9 +6,9 @@
 
 Margin runs on [Claude Code](https://claude.com/claude-code) with your existing Claude subscription, so there is no API key to set up and no per-token billing.
 
-![Margin beside a page of notes, answering a question about a theorem](docs/screenshot.png)
+![Demo: opening Margin beside a page of notes, asking about a theorem, then dragging over an example to ask about it](docs/demo.gif)
 
-<sub>Margin's panel with a sample document and a sample conversation.</sub>
+<sub>A demo of Margin's panel with sample notes and a sample conversation. Waiting times are shortened.</sub>
 
 ## What it does
 

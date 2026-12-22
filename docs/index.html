@@ -36,7 +36,7 @@
   .btn.primary, .btn.primary:hover { background: #fff; border-color: #fff; color: #1b2f86; font-weight: 600; }
   .small { font-size: 1rem; line-height: 1.45; color: var(--soft); margin: 0.75rem 0 0; }
   header .small { color: #fff; margin: 0; }
-  .shot img { width: 100%; height: auto; display: block; }
+  .shot img, .shot video { width: 100%; height: auto; display: block; }
   .shot.wide { margin-top: 3rem; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.75rem clamp(2rem, 4vw, 3rem); }
   .proscons { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.75rem clamp(2rem, 4vw, 3rem); }
@@ -62,8 +62,8 @@
 </div>
 </header>
 <main class="wrap">
-  <div class="shot"><img src="screenshot.png" alt="Margin beside a page of notes, answering a question about a theorem"></div>
-  <p class="small">Margin's panel with a sample document and a sample conversation.</p>
+  <div class="shot"><video src="demo.mp4" poster="screenshot.png" width="1920" height="1200" controls muted playsinline preload="metadata" aria-label="Demo: opening Margin beside a page of notes, asking about a theorem, then dragging over an example to ask about it"></video></div>
+  <p class="small">A 37-second demo of Margin's panel, without sound, with sample notes and a sample conversation. Waiting times are shortened.</p>
 
   <h2>What it does</h2>
   <div class="grid">
