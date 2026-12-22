@@ -2,9 +2,9 @@
 
 # Margin
 
-**A floating Claude window for reading papers on the Mac.** Margin sits beside your PDF viewer or browser as a small bubble. Click it (or press `⌥⌘K`) to ask a question about what you are reading: an equation, a lemma, a figure, or the whole paper. Answers render LaTeX properly. Click anywhere else and it shrinks back to a bubble.
+**A floating Claude or ChatGPT window for reading papers on the Mac.** Margin sits beside your PDF viewer or browser as a small bubble. Click it (or press `⌥⌘K`) to ask a question about what you are reading: an equation, a lemma, a figure, or the whole paper. Answers render LaTeX properly. Click anywhere else and it shrinks back to a bubble.
 
-Margin runs on [Claude Code](https://claude.com/claude-code) with your existing Claude subscription, so there is no API key to set up and no per-token billing.
+Margin uses the subscription you already have: Claude, through [Claude Code](https://claude.com/claude-code), or ChatGPT, through OpenAI's [Codex](https://developers.openai.com/codex). There is no API key to set up and no per-token billing. You need only one of the two, and with both you can pick for each chat.
 
 ![Demo: opening Margin beside a page of notes, asking about a theorem, then dragging over an example to ask about it](docs/demo.gif)
 
@@ -13,15 +13,16 @@ Margin runs on [Claude Code](https://claude.com/claude-code) with your existing 
 ## What it does
 
 - **Floats over anything.** A bubble that stays on top of Preview, Skim, Safari, Chrome or any other app. It expands into a chat panel and minimizes back when you click outside it. While the panel is open, it fades almost to transparent when your mouse leaves it, so the page underneath stays readable. The fade level is adjustable.
-- **Sees what you see.** Drag over a region of the screen (`⌥⌘J`) to attach an equation or paragraph, or attach the whole screen. Claude can also take one screenshot of your reading window by itself when a question needs it. This is limited to one per question so it doesn't use up your quota.
-- **Reads only what the question needs.** Margin opens the PDF in Preview or Skim, or the page or PDF in your browser (arXiv pages are read as the PDF), on your Mac. Claude then searches it for a phrase, reads a few pages, or reads through to the end for a summary. When exact formulas or a figure matter, it looks at that page as an image, which also works for scans.
-- **Shows what it read.** A line in the chat says each time which pages Claude read, searched or looked at.
+- **Sees what you see.** Drag over a region of the screen (`⌥⌘J`) to attach an equation or paragraph, or attach the whole screen. The assistant can also take one screenshot of your reading window by itself when a question needs it. This is limited to one per question so it doesn't use up your quota.
+- **Reads only what the question needs.** Margin opens the PDF in Preview or Skim, or the page or PDF in your browser (arXiv pages are read as the PDF), on your Mac. The assistant then searches it for a phrase, reads a few pages, or reads through to the end for a summary. When exact formulas or a figure matter, it looks at that page as an image, which also works for scans.
+- **Shows what it read.** A line in the chat says each time which pages were read, searched or looked at.
 - **Math that renders.** Replies are Markdown with KaTeX, so `$\pi_*(\mathrm{MU})$` comes out as typeset math, not raw TeX.
-- **Quick settings.** Model (Opus, Sonnet or Haiku), thinking effort and web search are one click away above the text box.
+- **Claude or ChatGPT.** Everything here works with both. Choose a model from either in the menu under the text box; a chat stays with the assistant it was started with.
+- **Quick settings.** Model, thinking effort and web search are one click away under the text box.
 - **Keep the chats you care about.** Conversations are discarded by default. Click ☆ to save one, and reopen it later from History to continue it.
 - **Drop files in.** Drop or paste PDFs and images onto the panel or the bubble. You can attach several papers and ask about them together.
 - **Tell it who you are.** Write a sentence or two about your field and background (menu → **About You & Memory…**), for example "PhD student in number theory, new to physics", and answers are pitched at your level.
-- **Memory, if you want it.** Off by default. When on, Claude may keep a short note about your background, or about where you got to in a paper, for later chats. You can read and delete every note.
+- **Memory, if you want it.** Off by default. When on, the assistant may keep a short note about your background, or about where you got to in a paper, for later chats. You can read and delete every note.
 - **Your own instructions.** The default style is short and precise answers for researchers. For full control, rewrite the instructions in plain text (menu → Edit Instructions…).
 
 ![The start screen, a chat in dark mode, and the About you and Memory page](docs/panels.png)
@@ -33,7 +34,7 @@ Margin runs on [Claude Code](https://claude.com/claude-code) with your existing 
 **Pros**
 
 - No context switching: ask about the passage in front of you without copying it into a browser tab.
-- Uses the Claude subscription you already have. Under the hood it is the same Claude Code you would run in a terminal, with a small set of reading tools.
+- Uses the Claude or ChatGPT subscription you already have. Under the hood it is the same Claude Code or Codex you would run in a terminal, with a small set of reading tools.
 - It can read a full paper, not only the visible page, and is careful about how much it reads.
 - Proper math rendering. The default instructions are tuned for research reading: short, anchored to the passage, no unrequested "checking" of the paper.
 - Free, open source (MIT), small (about 2 MB download), native Mac app.
@@ -41,18 +42,21 @@ Margin runs on [Claude Code](https://claude.com/claude-code) with your existing 
 **Cons and limitations**
 
 - **macOS only** (macOS 13 Ventura or later, Apple Silicon or Intel).
-- **Requires Claude Code and a Claude plan that includes it** (Pro, Max, or a Team/Enterprise seat with Claude Code). Questions count against your usual Claude usage limits. Reading a long paper in full uses a noticeable share of them.
+- **Requires one of these:** Claude Code and a Claude plan that includes it (Pro, Max, or a Team/Enterprise seat with Claude Code), or Codex and a ChatGPT plan. Codex comes with every ChatGPT plan, but the Free and Go allowances are small. Questions count against your usual limits, and reading a long paper in full uses a noticeable share of them.
 - **Not notarized by Apple** (that costs $99/year). The first launch needs one extra click in System Settings, see [Install](#install).
-- **Scanned PDFs** can't be searched; Claude views their pages as images, a few per question.
+- **Scanned PDFs** can't be searched; their pages are viewed as images, a few per question.
 - **Papers behind a login** in the browser: web pages work in Safari as they are. In Chromium browsers, turn on View → Developer → Allow JavaScript from Apple Events. PDFs behind a login have to be saved and opened in Preview, or dropped onto Margin.
 - **Finding "the current document" automatically** works with Preview, Skim, Safari and Chromium-based browsers (Chrome, Arc, Brave, Edge, Vivaldi). For other apps, use screenshots or drop the PDF onto the panel.
 - It is a reading companion, not a reference manager: no library, annotations or citation export.
-- Margin is an independent project. It is not made or endorsed by Anthropic.
+- Margin is an independent project. It is not made or endorsed by Anthropic or OpenAI.
 
 ## Requirements
 
 1. A Mac with macOS 13 or later.
-2. **Claude Code**, installed and signed in once. Follow the instructions at [claude.com/claude-code](https://claude.com/claude-code). Then open Terminal, run `claude`, and sign in with your Claude account. Margin finds Claude Code automatically whether you installed it with the native installer, Homebrew or npm, or only have the VS Code / Cursor extension.
+2. **For Claude: Claude Code**, installed and signed in once. Follow the instructions at [claude.com/claude-code](https://claude.com/claude-code). Then open Terminal, run `claude`, and sign in with your Claude account. Margin finds Claude Code automatically whether you installed it with the native installer, Homebrew or npm, or only have the VS Code / Cursor extension.
+3. **For ChatGPT: Codex**, version 0.150 (August 2026) or later. The current [ChatGPT app for Mac](https://chatgpt.com/download) includes it. Otherwise install [Codex itself](https://developers.openai.com/codex/cli) or its VS Code / Cursor extension. Then choose a ChatGPT model in Margin and click **Sign in with ChatGPT**, which opens your browser. You do this once, even if you already use Codex, because Margin keeps its sign-in separate.
+
+You need 2 or 3, not both.
 
 ## Install
 
@@ -94,7 +98,7 @@ macOS asks for two permissions the first time each feature is used. Both are opt
 
 | Permission | Needed for | If you decline |
 |---|---|---|
-| **Screen Recording** (System Settings → Privacy & Security) | Region and screen screenshots, and Claude's own screenshot | Claude can still read the document itself |
+| **Screen Recording** (System Settings → Privacy & Security) | Region and screen screenshots, and the assistant's own screenshot | The document itself can still be read |
 | **Automation** (control of Preview, Safari, Chrome…) | Finding which PDF or web page you are reading | Drop the PDF onto the panel instead |
 
 After granting Screen Recording, quit and reopen Margin (macOS requires this).
@@ -120,37 +124,41 @@ The bubble can be dragged anywhere and remembers its position. Right-click it fo
 
 Tips:
 
-- "Summarize this paper" reads the document as far as needed. Follow-up questions use what Claude has already read, so it doesn't re-read the whole paper.
+- "Summarize this paper" reads the document as far as needed. Follow-up questions use what has already been read, so it doesn't re-read the whole paper.
 - For a question about one equation, a region screenshot (`⌥⌘J`) is the fastest and cheapest.
-- Haiku with low effort is quick for small questions. Opus with higher effort is better for hard ones.
+- Haiku or a small ChatGPT model with low effort is quick for small questions. Opus or the top ChatGPT model with higher effort is better for hard ones.
 
 ## Cost and usage
 
-Margin itself is free. Each question is a normal Claude Code request on your subscription and counts toward the same usage limits as Claude Code in your terminal. Margin keeps that usage down:
+Margin itself is free. Each question is a normal Claude Code or Codex request on your subscription and counts toward the same usage limits as using them in your terminal. Margin keeps that usage down:
 
-- PDFs are never sent whole. Claude searches or reads the pages it needs, and long bibliographies are skipped.
-- Claude Code starts with Margin's own short instructions and a few small tools, not your projects or its full toolset. Tools that are switched off cost nothing.
-- Screenshots are limited to one per question and page images to four, and images are scaled to the size Claude can use.
-- The conversation stays cached for an hour, so a pause while you read doesn't mean paying for the paper again.
+- PDFs are never sent whole. The assistant searches or reads the pages it needs, and long bibliographies are skipped.
+- Claude Code and Codex start with Margin's own short instructions and a few small tools, not your projects or their full toolset. Codex still adds a few thousand tokens of its own to each chat; turning web search off makes that smaller.
+- Screenshots are limited to one per question and page images to four, and images are scaled to a size that keeps formulas legible.
+- With Claude, the conversation stays cached for an hour, so a pause while you read doesn't mean paying for the paper again.
 - Once a chat is long enough to matter, the panel shows how much each question re-reads. Start a new chat when you change topic.
 
-Margin deliberately ignores any `ANTHROPIC_API_KEY` in your environment, so it never bills an API account by accident.
+Margin deliberately ignores any `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` in your environment, so it never bills an API account by accident.
 
 ## Privacy
 
-- Margin has no server, account, analytics or telemetry, and it switches off Claude Code's telemetry and error reports for its own sessions.
-- Your questions, the screenshots you attach, and the parts of a document that Claude reads are sent to Anthropic through your own Claude Code, exactly as if you had used Claude Code yourself. Anthropic's privacy terms for your plan apply. The chat shows each time what was read.
-- With web search on, Claude can also send search terms and fetch pages. Turn it off with the globe button.
-- A chat you don't star is deleted when you start a new one or quit: Claude Code's transcript, copies of files you dropped, everything. Leftovers from a crash are removed at the next launch.
-- On your Mac, in `~/Library/Application Support/Margin` (readable only by your account), Margin keeps your instructions, the chats you starred, and, only if you turn on Memory, Claude's notes. "About you" and other settings are in the app's preferences.
-- Margin asks your reading app for the document only when you open the panel or ask a question. For web pages it takes the page your browser already has, including pages behind a login, but Claude only gets it if your question needs it.
-- Documents and web pages can contain text that tries to give Claude orders. Margin tells Claude to treat it as content, and Claude has no tools that change anything on your Mac except adding a note to Margin's memory when that is on.
+- Margin has no server, account, analytics or telemetry, and it switches off the telemetry of Claude Code and Codex for its own sessions.
+- Your questions, the screenshots you attach, and the parts of a document that the assistant reads are sent to the company whose assistant you chose: to Anthropic through Claude Code, or to OpenAI through Codex, exactly as if you had used those yourself. That company's privacy terms for your plan apply. Nothing from a chat with one is sent to the other. The chat shows each time what was read.
+- With web search on, the assistant can also send search terms and fetch pages. Turn it off with the globe button.
+- A chat you don't star is deleted when you start a new one or quit: the transcript kept by Claude Code or Codex, copies of files you dropped, everything. Leftovers from a crash are removed at the next launch.
+- On your Mac, in `~/Library/Application Support/Margin` (readable only by your account), Margin keeps your instructions, the chats you starred, and, only if you turn on Memory, the notes. The notes and "About you" are shared by both assistants. "About you" and other settings are in the app's preferences.
+- The ChatGPT sign-in is done by Codex in your browser; Margin never sees your password. Codex keeps the resulting key in that same folder, in `codex/auth.json`, which only your account can read. **Sign Out of ChatGPT** in the menu ends it and deletes the file. Your usual Codex settings and history in `~/.codex` are not read or changed.
+- Margin asks your reading app for the document only when you open the panel or ask a question. For web pages it takes the page your browser already has, including pages behind a login, but the assistant only gets it if your question needs it.
+- Documents and web pages can contain text that tries to give the assistant orders. Margin tells it to treat that as content, and it can't change anything on your Mac except adding a note to Margin's memory when that is on. In Codex, running commands is switched off, and its file-editing tool, which can't be removed, is blocked by a read-only sandbox.
 
 ## Troubleshooting
 
 - **"Claude Code not found"**: install Claude Code and run `claude` once in Terminal. If it lives somewhere unusual, point Margin at it:
   `defaults write local.margin.reader claudePath /full/path/to/claude`
-- **An error about logging in or the API key**: run `claude` in Terminal and sign in (`/login`).
+- **"Codex not found"**: install the ChatGPT app for Mac or Codex. If it lives somewhere unusual:
+  `defaults write local.margin.reader codexPath /full/path/to/codex`
+- **ChatGPT asks you to sign in again**: click **Sign in with ChatGPT** above the text box. If the browser page can't connect back, close any other Codex sign-in that is still waiting and try again.
+- **With Claude, an error about logging in or the API key**: run `claude` in Terminal and sign in (`/login`).
 - **Screenshots come out blank or only show the desktop**: grant Screen Recording, then quit and reopen Margin.
 - **Document button does nothing**: allow Margin to control your reader under System Settings → Privacy & Security → Automation.
 - **Anything else**: turn on the debug log with `defaults write local.margin.reader debugLog -bool true`, reopen Margin and try again. The log is `~/Library/Application Support/Margin/claude-code.log`. It contains your conversation, so check it before sharing, and turn it off again with `-bool false`, which deletes it at the next launch. Then [open an issue](https://github.com/RuiWenZzZz/Margin/issues).
@@ -171,8 +179,9 @@ You can also reset its permissions in System Settings → Privacy & Security.
 
 For the curious and for contributors:
 
-- **App**: Swift/AppKit, two files. `Sources/main.swift` is the app: a floating `NSPanel` hosting a WKWebView chat UI (`web/`: plain HTML/CSS/JS with vendored KaTeX, marked and DOMPurify). `Sources/Reader.swift` is everything Claude can call. There is no Xcode project; `build.sh` calls `swiftc` directly.
-- **Backend**: one long-running `claude -p --input-format stream-json --output-format stream-json` process per conversation. It uses its own working directory, its own system prompt (`instructions.md`, then your "About you" text, then a few rules about the tools; print it with `Margin.app/Contents/MacOS/Margin --print-system-prompt`), and `--setting-sources ""` so your Claude Code projects, CLAUDE.md files and other MCP servers are not loaded. Changing the model or effort restarts the process with `--resume`, so the conversation continues.
+- **App**: Swift/AppKit, three files. `Sources/main.swift` is the app: a floating `NSPanel` hosting a WKWebView chat UI (`web/`: plain HTML/CSS/JS with vendored KaTeX, marked and DOMPurify). `Sources/Reader.swift` is everything the assistant can call. `Sources/Codex.swift` is the ChatGPT side. There is no Xcode project; `build.sh` calls `swiftc` directly.
+- **Claude**: one long-running `claude -p --input-format stream-json --output-format stream-json` process per conversation. It uses its own working directory, its own system prompt (`instructions.md`, then your "About you" text, then a few rules about the tools; print it with `Margin.app/Contents/MacOS/Margin --print-system-prompt`), and `--setting-sources ""` so your Claude Code projects, CLAUDE.md files and other MCP servers are not loaded. Changing the model or effort restarts the process with `--resume`, so the conversation continues.
+- **ChatGPT**: one `codex app-server` process per conversation, spoken to in JSON-RPC, with the same instructions and tools. It gets its own `CODEX_HOME` inside Margin's folder and a `config.toml` that Margin writes, which switches off everything but Margin's tools and web search. The list of models comes from Codex, so new ones appear without an update of Margin. Codex's databases go to a folder that is deleted when the process ends; a starred chat is reopened from its transcript.
 - **Tools**: Margin's own binary doubles as an MCP server (`Margin --mcp`) providing:
   - `read_document`: search, page ranges, page images, or reading on from a remembered position, using PDFKit. A PDF that changed on disk, such as a draft you recompiled, is read again;
   - `screenshot`: the front window of your reading app, at most one per question;
@@ -183,4 +192,4 @@ For the curious and for contributors:
 
 [MIT](LICENSE). Bundled third-party libraries are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Margin is an independent project and is not affiliated with or endorsed by Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic.
+Margin is an independent project and is not affiliated with or endorsed by Anthropic or OpenAI. "Claude" and "Claude Code" are trademarks of Anthropic; "ChatGPT" and "Codex" are trademarks of OpenAI.

@@ -9,6 +9,7 @@ let busy = false;
 let current = null;      // { el, raw } for the assistant message being streamed
 let renderQueued = false;
 let aboutText = "", showAboutHint = false;
+let signIn = false;      // ChatGPT is chosen but nobody is signed in
 const emptyTemplate = $("empty").cloneNode(true);
 
 // make("div", "chip", "text"): an element with a class and plain text.
@@ -86,7 +87,7 @@ function addUserMessage(text, atts) {
   scrollToEnd(true);
 }
 
-// One line for each thing Claude read, looked at or noted, so nothing happens unseen.
+// One line for each thing the assistant read, looked at or noted, so nothing happens unseen.
 function addActivity(text, thumbs) {
   const el = make("div", "activity");
   const label = make("span", "", text);
@@ -162,6 +163,46 @@ function renderChips(items) {
   }
 }
 
+// The model menu, with a group for each company. Filled only when the list changes, so an open
+// menu isn't disturbed.
+let modelsShown = "";
+function renderModels(groups, value) {
+  const sel = $("sel-model"), key = JSON.stringify(groups);
+  if (key !== modelsShown) {
+    modelsShown = key;
+    sel.innerHTML = "";
+    for (const g of groups) {
+      const box = make("optgroup");
+      box.label = g.name;
+      for (const m of g.items) { const o = make("option", "", m.name); o.value = m.value; box.appendChild(o); }
+      sel.appendChild(box);
+    }
+  }
+  sel.value = value;
+}
+
+function renderSignIn(needed, waiting) {
+  signIn = needed;
+  $("signin").hidden = !needed;
+  const [text, button] = $("signin").children;
+  text.textContent = waiting ? "Finish signing in in your browser." : "Margin uses your own ChatGPT plan.";
+  button.textContent = waiting ? "Cancel" : "Sign in with ChatGPT";
+  button.classList.toggle("primary", !waiting);
+  button.onclick = () => bridge(waiting ? "cancelSignIn" : "signIn");
+}
+
+// A chat stays with the assistant it was started with.
+function offerSwitch(ev) {
+  document.querySelectorAll(".note.switch-engine").forEach((n) => n.remove());
+  const el = make("div", "note switch-engine", `This chat is with ${ev.from}, so ${ev.to} needs a new one.` +
+    (ev.saved ? "" : " Save this one first (☆ at the top) if you want to keep it."));
+  const b = make("button", "", `New chat with ${ev.to}`);
+  b.onclick = () => bridge("switchEngine", { value: ev.value });
+  el.appendChild(b);
+  log.appendChild(el);
+  scrollToEnd(true);
+}
+
 // How much of the conversation is re-read with every question. Quiet until it matters.
 function renderMeter(tokens) {
   const m = $("meter");
@@ -181,8 +222,10 @@ window.App = {
       case "config":
         if (!document.body.classList.contains("resizing")) setFooterHeight(ev.footerHeight || null, false);
         $("doc").classList.toggle("err", !ev.found);
-        if (!ev.found) $("doc").textContent = "Claude Code not found";
-        $("sel-model").value = ev.modelID;
+        if (!ev.found) $("doc").textContent = ev.tool + " not found";
+        else if ($("doc").textContent.endsWith(" not found")) $("doc").textContent = "";
+        renderModels(ev.models, ev.model);
+        renderSignIn(ev.signIn, ev.signingIn);
         $("sel-effort").value = ev.effort;
         $("btn-web").classList.toggle("on", !!ev.web);
         aboutText = ev.about || "";
@@ -191,6 +234,7 @@ window.App = {
         break;
       case "openAbout": openAbout(ev.text); break;
       case "document": if (!$("doc").classList.contains("err")) $("doc").textContent = $("doc").title = ev.title || ""; break;
+      case "switchEngine": offerSwitch(ev); break;
       case "context": renderMeter(ev.tokens); break;
       case "memory": renderMemory(ev.on, ev.items); break;
       case "focus": input.focus(); break;
@@ -303,7 +347,7 @@ function autosize() {
 input.addEventListener("input", autosize);
 
 function submit() {
-  if (busy) return;   // only the Stop button stops a reply
+  if (busy || signIn) return;   // only the Stop button stops a reply; keep the text until signed in
   const text = input.value;
   if (!text.trim() && !chips.children.length) return;
   bridge("send", { text });
@@ -315,7 +359,7 @@ function submit() {
 log.addEventListener("click", (e) => {
   const b = e.target.closest(".starters button");
   if (!b || busy) return;
-  if (b.dataset.act) bridge(b.dataset.act); else bridge("send", { text: b.dataset.ask });
+  if (b.dataset.act) bridge(b.dataset.act); else if (!signIn) bridge("send", { text: b.dataset.ask });
 });
 
 input.addEventListener("keydown", (e) => {
@@ -410,7 +454,7 @@ function renderHistory(items, currentId) {
   for (const it of items) {
     const date = new Date(it.updated * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
     const open = it.id === currentId;
-    const row = listItem(it.title, date + (open ? " · open now" : ""), () => bridge("deleteSaved", { id: it.id }));
+    const row = listItem(it.title, date + (it.engine ? " · " + it.engine : "") + (open ? " · open now" : ""), () => bridge("deleteSaved", { id: it.id }));
     row.classList.toggle("current", open);
     row.onclick = () => bridge("openSaved", { id: it.id });
     list.appendChild(row);

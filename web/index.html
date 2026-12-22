@@ -53,6 +53,10 @@
 
   <div id="splitter" title="Drag to resize · double-click to reset"></div>
   <footer>
+    <div id="signin" hidden>
+      <span></span>
+      <button class="primary"></button>
+    </div>
     <div id="composer">
       <div id="chips"></div>
       <textarea id="input" rows="1" placeholder="Ask about what you're reading…" aria-label="Your question"></textarea>
@@ -62,11 +66,7 @@
         <button id="btn-doc" class="icon" title="Attach the document you're reading, so this chat stays with it" aria-label="Attach the open document"><svg><use href="#i-doc"/></svg></button>
         <button id="btn-web" class="icon toggle" title="Web search" aria-label="Web search"><svg><use href="#i-web"/></svg></button>
         <span class="spacer"></span>
-        <select id="sel-model" title="Model" aria-label="Model">
-          <option value="opus">Opus</option>
-          <option value="sonnet">Sonnet</option>
-          <option value="haiku">Haiku</option>
-        </select>
+        <select id="sel-model" title="Model" aria-label="Model"></select>
         <select id="sel-effort" title="Thinking effort" aria-label="Thinking effort">
           <option value="low">Low</option>
           <option value="medium">Medium</option>
@@ -93,7 +93,7 @@
       <div class="about-actions"><button id="btn-about-save" class="primary">Save</button></div>
 
       <label class="switch"><b>Memory between chats</b><input type="checkbox" id="memory-on"></label>
-      <p>Claude may keep a short note about your background, or about where you got to in a paper. Notes stay on this Mac. They are sent only as part of your own later chats, and paper notes only when that paper is open.</p>
+      <p>The assistant may keep a short note about your background, or about where you got to in a paper. Notes stay on this Mac. They are sent only as part of your own later chats, and paper notes only when that paper is open.</p>
       <div id="notes"></div>
     </div>
   </section>

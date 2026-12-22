@@ -1,7 +1,7 @@
-// The tools Claude can call while you read, and the notes it may keep.
+// The tools the assistant can call while you read, and the notes it may keep.
 //
-// Claude Code starts Margin's own binary with `--mcp` and talks JSON-RPC over stdio.
-// Documents are read here, on this Mac, and only the parts Claude asks for are sent.
+// Claude Code or Codex starts Margin's own binary with `--mcp` and talks JSON-RPC over stdio.
+// Documents are read here, on this Mac, and only the parts the assistant asks for are sent.
 
 import Cocoa
 import ImageIO
@@ -367,7 +367,7 @@ enum MCPServer {
             case "initialize":
                 result = ["protocolVersion": params["protocolVersion"] as? String ?? "2025-06-18",
                           "capabilities": ["tools": [String: Any]()],
-                          "serverInfo": ["name": "margin", "version": "0.2"]]
+                          "serverInfo": ["name": "margin", "version": "0.3"]]
             case "ping":
                 break
             case "tools/list":

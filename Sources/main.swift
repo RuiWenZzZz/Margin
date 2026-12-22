@@ -1,5 +1,5 @@
-// Margin — a floating reading companion for macOS, backed by Claude Code
-// (runs under your Claude subscription login; no API key).
+// Margin — a floating reading companion for macOS, backed by Claude Code or, for ChatGPT, by
+// Codex (Codex.swift). Both run under your own subscription login; no API key.
 //
 // Collapsed: a small draggable bubble that floats above every window.
 // Expanded: a chat panel (WKWebView UI with Markdown + KaTeX) that can attach
@@ -20,6 +20,27 @@ enum Settings {
         get { d.string(forKey: "ccModel") ?? "opus" }   // Claude Code alias: opus | sonnet | haiku
         set { d.set(newValue, forKey: "ccModel") }
     }
+    /// Which assistant answers. A chat stays with the one it was started with.
+    static var engine: Engine {
+        get { Engine(rawValue: d.string(forKey: "engine") ?? "") ?? .claude }
+        set { d.set(newValue.rawValue, forKey: "engine") }
+    }
+    /// A model id from Codex's own list, or empty for its default.
+    static var codexModel: String {
+        get { d.string(forKey: "codexModel") ?? "" }
+        set { d.set(newValue, forKey: "codexModel") }
+    }
+    /// The chosen model as the menus know it, such as "claude:opus".
+    static var modelValue: String { engine.rawValue + ":" + (engine == .claude ? model : codexModel) }
+    static var modelName: String {
+        engine == .claude ? model.capitalized : CodexModels.current?["name"] as? String ?? "ChatGPT"
+    }
+    /// What a running session was started with; when it changes, the next message restarts it.
+    static var signature: String {
+        "\(modelValue)|\(effort)|\(webTools)|\(autoScreenshots)|\(aboutUser)|\(memory)|\(Memory.edits)"
+    }
+    /// The part of the settings worth telling the user about when it changes.
+    static var label: String { "\(modelName) · \(effort) effort · web \(webTools ? "on" : "off")" }
     static var effort: String {
         get { d.string(forKey: "effort") ?? "medium" }
         set { d.set(newValue, forKey: "effort") }
@@ -73,62 +94,73 @@ enum Settings {
     }
 }
 
-/// Finds the Claude Code executable. Checked in order: the `claudePath` override, the usual
-/// install locations (native installer, Homebrew, npm/bun/volta globals, nvm), the binary bundled
-/// with the VS Code / Cursor / Windsurf extension (newest version), and finally the user's login
-/// shell (`command -v claude`), which also covers custom PATH setups. The result is cached.
-private var cachedClaudePath: String?
-func findClaudeBinary() -> String? {
+/// Finds the program behind an engine. Checked in order: the `claudePath` / `codexPath` override,
+/// the usual install locations (native installer, Homebrew, npm/bun/volta globals, nvm), the copy
+/// inside the ChatGPT app (Codex only), the one bundled with the VS Code / Cursor / Windsurf
+/// extension (newest version), and finally the user's login shell (`command -v …`), which also
+/// covers custom PATH setups. The result is cached.
+private var foundBinaries: [Engine: String] = [:]
+func findBinary(_ engine: Engine) -> String? {
     let fm = FileManager.default
-    if let p = UserDefaults.standard.string(forKey: "claudePath"), fm.isExecutableFile(atPath: p) { return p }
-    if let p = cachedClaudePath, fm.isExecutableFile(atPath: p) { return p }
+    let cmd = engine.rawValue
+    if let p = UserDefaults.standard.string(forKey: "\(cmd)Path"), fm.isExecutableFile(atPath: p) { return p }
+    if let p = foundBinaries[engine], fm.isExecutableFile(atPath: p) { return p }
     let home = fm.homeDirectoryForCurrentUser.path
-    var candidates = ["\(home)/.local/bin/claude", "\(home)/.claude/local/claude",
-                      "/opt/homebrew/bin/claude", "/usr/local/bin/claude",
-                      "\(home)/.npm-global/bin/claude", "\(home)/.bun/bin/claude",
-                      "\(home)/.volta/bin/claude", "\(home)/Library/pnpm/claude"]
+    var candidates = ["\(home)/.local/bin/\(cmd)", "\(home)/.claude/local/\(cmd)",
+                      "/opt/homebrew/bin/\(cmd)", "/usr/local/bin/\(cmd)",
+                      "\(home)/.npm-global/bin/\(cmd)", "\(home)/.bun/bin/\(cmd)",
+                      "\(home)/.volta/bin/\(cmd)", "\(home)/Library/pnpm/\(cmd)"]
     // nvm: every installed Node version, newest first.
     let nvm = "\(home)/.nvm/versions/node"
     let nodes = ((try? fm.contentsOfDirectory(atPath: nvm)) ?? []).sorted {
         $0.compare($1, options: .numeric) == .orderedDescending
     }
-    candidates += nodes.map { "\(nvm)/\($0)/bin/claude" }
+    candidates += nodes.map { "\(nvm)/\($0)/bin/\(cmd)" }
+    if engine == .codex {
+        for app in ["ChatGPT", "Codex"] {
+            candidates += ["/Applications/\(app).app/Contents/Resources/codex",
+                           "\(home)/Applications/\(app).app/Contents/Resources/codex"]
+        }
+    }
     if let p = candidates.first(where: { fm.isExecutableFile(atPath: $0) }) {
-        cachedClaudePath = p
+        foundBinaries[engine] = p
         return p
     }
     // The binary bundled with the editor extension: pick the newest version.
+    let ext = engine == .claude ? "anthropic.claude-code-" : "openai.chatgpt-"
+    let inside = engine == .claude ? ["resources/native-binary/claude"]
+        : ["bin/macos-aarch64/codex", "bin/macos-x86_64/codex"]
     var best: (version: [Int], path: String)?
     for root in ["\(home)/.vscode/extensions", "\(home)/.vscode-insiders/extensions",
                  "\(home)/.cursor/extensions", "\(home)/.windsurf/extensions"] {
-        for dir in (try? fm.contentsOfDirectory(atPath: root)) ?? [] where dir.hasPrefix("anthropic.claude-code-") {
-            let path = "\(root)/\(dir)/resources/native-binary/claude"
-            guard fm.isExecutableFile(atPath: path) else { continue }
-            let ver = dir.dropFirst("anthropic.claude-code-".count)
+        for dir in (try? fm.contentsOfDirectory(atPath: root)) ?? [] where dir.hasPrefix(ext) {
+            guard let path = inside.map({ "\(root)/\(dir)/\($0)" }).first(where: { fm.isExecutableFile(atPath: $0) })
+            else { continue }
+            let ver = dir.dropFirst(ext.count)
                 .split(separator: "-").first?.split(separator: ".").map { Int($0) ?? 0 } ?? []
             if best == nil || ver.lexicographicallyPrecedes(best!.version) == false { best = (ver, path) }
         }
     }
     if let p = best?.path {
-        cachedClaudePath = p
+        foundBinaries[engine] = p
         return p
     }
     // Last resort: ask the user's login shell, which knows their PATH.
-    if let p = claudeFromLoginShell(), fm.isExecutableFile(atPath: p) {
-        cachedClaudePath = p
+    if let p = pathFromLoginShell(engine), fm.isExecutableFile(atPath: p) {
+        foundBinaries[engine] = p
         return p
     }
     return nil
 }
 
-private var loginShellChecked = false
-private func claudeFromLoginShell() -> String? {
-    if loginShellChecked { return nil }   // only try once per launch: it is slow
-    loginShellChecked = true
+private var loginShellChecked: Set<Engine> = []
+private func pathFromLoginShell(_ engine: Engine) -> String? {
+    if loginShellChecked.contains(engine) { return nil }   // only try once per launch: it is slow
+    loginShellChecked.insert(engine)
     let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
     let p = Process()
     p.executableURL = URL(fileURLWithPath: shell)
-    p.arguments = ["-lc", "command -v claude"]
+    p.arguments = ["-lc", "command -v \(engine.rawValue)"]
     let out = Pipe()
     p.standardOutput = out
     p.standardError = FileHandle.nullDevice
@@ -140,6 +172,17 @@ private func claudeFromLoginShell() -> String? {
     let s = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
     let path = s.split(separator: "\n").last.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
     return path.hasPrefix("/") ? path : nil
+}
+
+/// Apps opened from Finder get a minimal PATH. An npm-installed `claude` or `codex` is a Node
+/// script, so put its own folder (where nvm/Homebrew keep `node`) and the usual bin folders first.
+func searchPath(for binary: String) -> String {
+    let home = FileManager.default.homeDirectoryForCurrentUser.path
+    let extra = [URL(fileURLWithPath: binary).resolvingSymlinksInPath().deletingLastPathComponent().path,
+                 URL(fileURLWithPath: binary).deletingLastPathComponent().path,
+                 "\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"]
+    let path = ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
+    return (extra + [path]).joined(separator: ":")
 }
 
 enum Paths {
@@ -639,9 +682,10 @@ func makeTextAttachment(text: String, name: String) -> Attachment {
 
 // MARK: - Saved chats
 
-/// Chats the user starred. Each is a JSON file with what the panel showed plus Claude Code's
-/// session id; a backup of Claude Code's transcript sits next to it so the chat can still be
-/// resumed after Claude Code's own cleanup (about 30 days) removes the original.
+/// Chats the user starred. Each is a JSON file with what the panel showed, which engine it was
+/// with (older ones don't say: Claude), and that engine's session id. For Claude, a backup of
+/// Claude Code's transcript sits next to it so the chat can still be resumed after Claude Code's
+/// own cleanup (about 30 days) removes the original. Codex's transcripts stay in CodexHome.
 enum SavedChats {
     static let dir: URL = {
         let u = Paths.support.appendingPathComponent("saved", isDirectory: true)
@@ -654,10 +698,12 @@ enum SavedChats {
 
     static func load(_ id: String) -> [String: Any]? { readJSON(url(id)) as? [String: Any] }
 
+    static func engine(_ chat: [String: Any]) -> Engine { Engine(rawValue: chat["engine"] as? String ?? "") ?? .claude }
+
     static func write(_ chat: [String: Any]) {
         guard let id = chat["id"] as? String else { return }
         writeJSON(chat, to: url(id))
-        if let sid = chat["sessionID"] as? String, let t = ClaudeSession.transcriptURL(sid) {
+        if engine(chat) == .claude, let sid = chat["sessionID"] as? String, let t = ClaudeSession.transcriptURL(sid) {
             try? FileManager.default.removeItem(at: backup(id))
             try? FileManager.default.copyItem(at: t, to: backup(id))
         }
@@ -686,6 +732,7 @@ enum SavedChats {
         }
         guard transcripts else { return }
         let ids = Set(chats.compactMap { $0["sessionID"] as? String })
+        CodexHome.sweep(keeping: ids)
         for dir in ClaudeSession.transcriptFolders() {
             for name in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] {
                 let id = name.components(separatedBy: ".")[0]
@@ -696,15 +743,16 @@ enum SavedChats {
         }
     }
 
-    /// Newest first: id, title, updated (seconds since 1970).
+    /// Newest first: id, title, updated (seconds since 1970), engine.
     static func list() -> [[String: Any]] {
-        all().map { ["id": $0["id"] ?? "", "title": $0["title"] ?? "Untitled", "updated": $0["updated"] ?? 0] }
+        all().map { ["id": $0["id"] ?? "", "title": $0["title"] ?? "Untitled", "updated": $0["updated"] ?? 0,
+                     "engine": engine($0).name] as [String: Any] }
             .sorted { ($0["updated"] as? Double ?? 0) > ($1["updated"] as? Double ?? 0) }
     }
 
     /// Puts the transcript back where Claude Code looks for it, if its cleanup removed it.
     static func restoreTranscript(_ chat: [String: Any]) {
-        guard let id = chat["id"] as? String, let sid = chat["sessionID"] as? String,
+        guard engine(chat) == .claude, let id = chat["id"] as? String, let sid = chat["sessionID"] as? String,
               ClaudeSession.transcriptURL(sid) == nil,
               FileManager.default.fileExists(atPath: backup(id).path) else { return }
         let name = "-" + Paths.work.path.dropFirst()
@@ -730,7 +778,7 @@ Never put the user's private text or notes into a web search or URL.
 
 /// One conversation = one long-running `claude -p` process speaking stream-json on
 /// stdin/stdout. It runs under the user's Claude Code login (their subscription).
-final class ClaudeSession {
+final class ClaudeSession: ChatSession {
     let process = Process()
     private let stdin = Pipe()
     private let stdout = Pipe()
@@ -740,20 +788,13 @@ final class ClaudeSession {
     let signature: String          // settings this process was started with
     var sessionID: String?         // Claude Code's id, from the init event
 
-    static var currentSignature: String {
-        "\(currentLabel)|\(Settings.autoScreenshots)|\(Settings.aboutUser)|\(Settings.memory)|\(Memory.edits)"
-    }
-    /// The part of the settings worth telling the user about when it changes.
-    static var currentLabel: String {
-        "\(Settings.model.capitalized) · \(Settings.effort) effort · web \(Settings.webTools ? "on" : "off")"
-    }
-    let label = ClaudeSession.currentLabel
+    let label = Settings.label
 
     var onEvent: (([String: Any]) -> Void)?   // called on the main queue
     var onExit: ((String) -> Void)?           // called on the main queue with a stderr tail
 
     init(binary: String, resume: String? = nil) throws {
-        signature = ClaudeSession.currentSignature
+        signature = Settings.signature
         sessionID = resume
         process.executableURL = URL(fileURLWithPath: binary)
         process.currentDirectoryURL = Paths.work
@@ -802,13 +843,7 @@ final class ClaudeSession {
         env["DISABLE_TELEMETRY"] = "1"
         env["DISABLE_ERROR_REPORTING"] = "1"
         env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
-        // Apps opened from Finder get a minimal PATH. An npm-installed `claude` is a Node script,
-        // so put its own folder (where nvm/Homebrew keep `node`) and the usual bin folders first.
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let extra = [URL(fileURLWithPath: binary).resolvingSymlinksInPath().deletingLastPathComponent().path,
-                     URL(fileURLWithPath: binary).deletingLastPathComponent().path,
-                     "\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"]
-        env["PATH"] = (extra + [env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"]).joined(separator: ":")
+        env["PATH"] = searchPath(for: binary)
         process.environment = env
         process.standardInput = stdin
         process.standardOutput = stdout
@@ -930,7 +965,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     var statusItem: NSStatusItem!
     let hotKeys = HotKeys()
 
-    var session: ClaudeSession?
+    var session: ChatSession?
     var busy = false
     var sawText = false
     var capturing = false
@@ -956,6 +991,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         ReadingPosition.all = [:]
         if !UserDefaults.standard.bool(forKey: "debugLog") {
             try? FileManager.default.removeItem(at: ClaudeSession.logURL)
+        }
+        // First launch without Claude Code but with Codex: start with ChatGPT.
+        if UserDefaults.standard.string(forKey: "engine") == nil,
+           findBinary(.claude) == nil, findBinary(.codex) != nil {
+            Settings.engine = .codex
         }
         buildMainMenu()
         buildBubble()
@@ -983,6 +1023,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     func applicationWillTerminate(_ note: Notification) {
         endSession(wait: true)
+        CodexAccount.cancel()
         SavedChats.sweep()
         try? FileManager.default.removeItem(at: MCPServer.contextURL)
     }
@@ -1095,11 +1136,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         m.addItem(.separator())
 
         let modelMenu = NSMenu()
-        for (title, id) in [("Opus", "opus"), ("Sonnet", "sonnet"), ("Haiku", "haiku")] {
-            let i = item(title, #selector(setModel(_:)))
-            i.representedObject = id
-            i.state = Settings.model == id ? .on : .off
-            modelMenu.addItem(i)
+        for (heading, models) in modelChoices() {
+            if modelMenu.numberOfItems > 0 { modelMenu.addItem(.separator()) }
+            modelMenu.addItem(NSMenuItem(title: heading, action: nil, keyEquivalent: ""))
+            for (value, title) in models {
+                let i = item(title, #selector(setModel(_:)))
+                i.representedObject = value
+                i.state = Settings.modelValue == value ? .on : .off
+                modelMenu.addItem(i)
+            }
         }
         let mi = NSMenuItem(title: "Model", action: nil, keyEquivalent: ""); mi.submenu = modelMenu
         m.addItem(mi)
@@ -1123,7 +1168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         let ah = item("Minimize When Clicking Outside", #selector(toggleAutoHide))
         ah.state = Settings.autoHide ? .on : .off
         m.addItem(ah)
-        let si = item("Let Claude Take Screenshots", #selector(toggleAutoScreenshots))
+        let si = item("Let \(Settings.engine.name) Take Screenshots", #selector(toggleAutoScreenshots))
         si.state = Settings.autoScreenshots ? .on : .off
         m.addItem(si)
         let me = item("Memory Between Chats", #selector(toggleMemory))
@@ -1135,9 +1180,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         m.addItem(.separator())
         m.addItem(item("About You & Memory…", #selector(openAbout)))
         m.addItem(item("Edit Instructions…", #selector(editInstructions)))
+        if CodexAccount.signedIn {
+            m.addItem(item("Sign Out of ChatGPT", #selector(signOutOfChatGPT)))
+        } else if Settings.engine == .codex {
+            m.addItem(item("Sign In to ChatGPT…", #selector(signInToChatGPT)))
+        }
         m.addItem(.separator())
         m.addItem(item("Quit Margin", #selector(quit), "q"))
         return m
+    }
+
+    /// The models to choose from: a heading for each engine, then (value, name) pairs.
+    func modelChoices() -> [(String, [(String, String)])] {
+        [("Claude", [("claude:opus", "Opus"), ("claude:sonnet", "Sonnet"), ("claude:haiku", "Haiku")]),
+         ("ChatGPT", CodexModels.choices.map { ("codex:" + $0.id, $0.name) })]
     }
 
     func refreshMenus() {
@@ -1292,7 +1348,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func captureRegionAction() { capture(region: true) }
     @objc func newChatAction() { newChat() }
     @objc func quit() { NSApp.terminate(nil) }
-    @objc func setModel(_ s: NSMenuItem) { Settings.model = s.representedObject as! String; refreshMenus() }
+    @objc func setModel(_ s: NSMenuItem) { choose(model: s.representedObject as! String) }
     @objc func setEffort(_ s: NSMenuItem) { Settings.effort = s.representedObject as! String; refreshMenus() }
     var previewRestore: DispatchWorkItem?
 
@@ -1374,10 +1430,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 
     func pushConfig() {
-        send(["type": "config", "model": Settings.model.capitalized,
-              "effort": Settings.effort, "found": findClaudeBinary() != nil,
+        let engine = Settings.engine
+        let found = findBinary(engine) != nil
+        let models: [[String: Any]] = modelChoices().map { group in
+            ["name": group.0, "items": group.1.map { ["value": $0.0, "name": $0.1] }]
+        }
+        send(["type": "config", "effort": Settings.effort, "found": found, "tool": engine.tool,
               "about": Settings.aboutUser, "customized": instructionsCustomized(),
-              "modelID": Settings.model, "web": Settings.webTools,
+              "models": models, "model": Settings.modelValue, "web": Settings.webTools,
+              "signIn": engine == .codex && found && !CodexAccount.signedIn, "signingIn": CodexAccount.signingIn,
               "footerHeight": UserDefaults.standard.double(forKey: "footerHeight")])
     }
 
@@ -1410,8 +1471,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         case "openSaved": if let id = m["id"] as? String { openSaved(id) }
         case "deleteSaved":
             if let id = m["id"] as? String {
+                let chat = SavedChats.load(id) ?? [:]
                 SavedChats.delete(id)
-                if id == savedID { savedID = nil; pushSavedState() }
+                if id == savedID {
+                    savedID = nil
+                    pushSavedState()
+                } else {
+                    deleteTranscript(chat["sessionID"] as? String, of: SavedChats.engine(chat))
+                }
                 SavedChats.sweep(keeping: attached + pending.compactMap { $0.doc })
                 send(["type": "savedList", "items": SavedChats.list(), "current": savedID ?? ""])
             }
@@ -1431,12 +1498,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             }
         case "setSetting":
             switch m["key"] as? String {
-            case "model": if let v = m["value"] as? String { Settings.model = v }
+            case "model": if let v = m["value"] as? String { choose(model: v) }
             case "effort": if let v = m["value"] as? String { Settings.effort = v }
             case "web": Settings.webTools = m["value"] as? Bool ?? Settings.webTools
             default: break
             }
             refreshMenus()
+        case "switchEngine": choose(model: m["value"] as? String ?? "", startNewChat: true)
+        case "signIn": signInToChatGPT()
+        case "cancelSignIn": CodexAccount.cancel(); refreshMenus()
         case "openAbout": openAbout()
         case "saveAbout":
             let text = String((m["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
@@ -1611,7 +1681,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     // MARK: Conversation
 
-    /// Stops Claude Code. The chat is kept if starred; otherwise every trace of it is deleted.
+    func deleteTranscript(_ id: String?, of engine: Engine) {
+        if engine == .claude { ClaudeSession.deleteTranscript(id) } else { CodexHome.deleteTranscript(id) }
+    }
+
+    /// Stops the assistant. The chat is kept if starred; otherwise every trace of it is deleted.
     func endSession(wait: Bool = false) {
         if let id = savedID {
             session?.close()
@@ -1619,7 +1693,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         } else if let session {
             session.close(deleting: true, wait: wait)
         } else {
-            ClaudeSession.deleteTranscript(lastSessionID)
+            deleteTranscript(lastSessionID, of: Settings.engine)
         }
         session = nil
         ReadingPosition.all = [:]
@@ -1631,6 +1705,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         savedID = nil
         uiLog = []
         busy = false
+        bubbleView.busy = false
         attached = []
         pending = []
         SavedChats.sweep()
@@ -1661,6 +1736,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         chat["items"] = uiLog
         chat["docs"] = attached
         chat["positions"] = ReadingPosition.all
+        chat["engine"] = Settings.engine.rawValue   // a chat never changes engine
         if let sid = currentSessionID { chat["sessionID"] = sid }
         SavedChats.write(chat)
     }
@@ -1688,6 +1764,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         guard let chat = SavedChats.load(id) else { return }
         if id == savedID { send(["type": "closeHistory"]); return }
         closeCurrentChat()
+        if Settings.engine != SavedChats.engine(chat) {
+            Settings.engine = SavedChats.engine(chat)
+            refreshMenus()
+        }
         SavedChats.restoreTranscript(chat)
         savedID = id
         lastSessionID = chat["sessionID"] as? String   // the next message resumes it
@@ -1698,23 +1778,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         pushSavedState()
     }
 
-    func startSession(resume: String? = nil) -> ClaudeSession? {
-        guard let bin = findClaudeBinary() else {
-            send(["type": "error", "text": "Couldn't find Claude Code. Install it (https://claude.com/claude-code), sign in once by running `claude` in Terminal, then try again. If it is installed somewhere unusual, set its path with: defaults write local.margin.reader claudePath /path/to/claude"])
+    func startSession(resume: String? = nil) -> ChatSession? {
+        let engine = Settings.engine
+        guard let bin = findBinary(engine) else {
+            send(["type": "error", "text": engine.notFound])
             return nil
         }
         do {
-            let s = try ClaudeSession(binary: bin, resume: resume)
-            s.onEvent = { [weak self, weak s] ev in
-                guard let self, let s, s === self.session else { return }
-                self.handle(ev)
+            let s: ChatSession
+            switch engine {
+            case .claude:
+                let claude = try ClaudeSession(binary: bin, resume: resume)
+                claude.onEvent = { [weak self, weak claude] ev in
+                    guard let self, let claude, claude === self.session else { return }
+                    self.handle(ev)
+                }
+                s = claude
+            case .codex:
+                let codex = try CodexSession(binary: bin, resume: resume)
+                codex.onEvent = { [weak self, weak codex] ev in
+                    guard let self, let codex, codex === self.session else { return }
+                    self.handle(ev)
+                }
+                s = codex
             }
             s.onExit = { [weak self, weak s] tail in
                 guard let self, let s, s === self.session else { return }
                 self.session = nil
                 self.lastSessionID = s.sessionID   // the next message resumes this conversation
                 let detail = tail.trimmingCharacters(in: .whitespacesAndNewlines)
-                let msg = "Claude Code stopped" + (detail.isEmpty ? "." : ": \(detail.suffix(300))") +
+                let msg = "\(engine.tool) stopped" + (detail.isEmpty ? "." : ": \(detail.suffix(300))") +
                     " The next message will pick the conversation up again."
                 if self.busy {
                     self.busy = false
@@ -1725,7 +1818,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             }
             return s
         } catch {
-            send(["type": "error", "text": "Couldn't start Claude Code: \(error.localizedDescription)"])
+            send(["type": "error", "text": "Couldn't start \(engine.tool): \(error.localizedDescription)"])
             return nil
         }
     }
@@ -1734,13 +1827,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         guard !busy else { return }
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty || !pending.isEmpty else { return }
+        if Settings.engine == .codex && findBinary(.codex) != nil && !CodexAccount.signedIn {
+            pushConfig()   // shows the sign-in button
+            return
+        }
         // Apply model / effort / tool changes by restarting on the same conversation.
-        if let old = session, old.signature != ClaudeSession.currentSignature {
+        if let old = session, old.signature != Settings.signature {
             lastSessionID = old.sessionID
             old.close()
             session = nil
-            if old.label != ClaudeSession.currentLabel {
-                send(["type": "notice", "text": "Now using \(ClaudeSession.currentLabel)."])
+            if old.label != Settings.label {
+                send(["type": "notice", "text": "Now using \(Settings.label)."])
             }
         }
         let isNewChat = session == nil && lastSessionID == nil
@@ -1773,7 +1870,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         sawText = false
         stopRequested = false
         send(["type": "assistantStart"])
-        // What the tools need to know about this question. Nothing in here is sent to Claude
+        // What the tools need to know about this question. Nothing in here is sent to the assistant
         // unless it calls one of them.
         turnCounter += 1
         writeJSON(["turn": turnCounter, "pid": Int(lastExternalApp?.processIdentifier ?? 0),
@@ -1787,6 +1884,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         guard busy, let session else { return }
         stopRequested = true
         session.interrupt()
+    }
+
+    /// Shows what the assistant read, saw or noted, from what a tool returned. Margin's own tools
+    /// describe it in a first line that starts with "[Margin]"; others are not shown.
+    func showRead(_ parts: [[String: Any]]) {
+        let text = parts.compactMap { $0["text"] as? String }.first ?? ""
+        guard text.hasPrefix("[Margin] ") else { return }
+        let thumbs = parts.compactMap { p -> String? in
+            let data = ((p["source"] as? [String: Any])?["data"] ?? p["data"]) as? String
+            return data.flatMap { Data(base64Encoded: $0) }.flatMap { smallThumb($0) }
+        }
+        let line = text.components(separatedBy: "\n")[0].dropFirst("[Margin] ".count)
+        send(["type": "activity", "text": String(line), "thumbs": thumbs])
+        if line.hasPrefix("Remembered") { pushMemory() }
     }
 
     /// Handles one stream-json line from Claude Code.
@@ -1811,11 +1922,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                     send(["type": "status", "text": "Thinking…"])
                 case "tool_use", "server_tool_use":
                     let name = cb["name"] as? String ?? ""
-                    let label = name.hasSuffix("screenshot") ? "Taking a screenshot…"
-                        : name.hasSuffix("read_document") ? "Reading the document…"
-                        : name.hasSuffix("remember") ? "Making a note…"
-                        : name.lowercased().contains("search") ? "Searching the web…" : "Fetching page…"
-                    send(["type": "status", "text": label])
+                    send(["type": "status", "text": toolStatus(name)])
                 default: break
                 }
             case "content_block_delta":
@@ -1826,20 +1933,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             default: break
             }
         case "user":
-            // Tool results come back as a user message. Show what Claude read, saw or noted:
-            // Margin's own tools describe it in a first line that starts with "[Margin]".
+            // Tool results come back as a user message.
             let msg = ev["message"] as? [String: Any]
             for block in msg?["content"] as? [[String: Any]] ?? [] where block["type"] as? String == "tool_result" {
-                let parts = block["content"] as? [[String: Any]] ?? []
-                let text = block["content"] as? String ?? parts.compactMap { $0["text"] as? String }.first ?? ""
-                guard text.hasPrefix("[Margin] ") else { continue }
-                let thumbs = parts.compactMap { p -> String? in
-                    let data = ((p["source"] as? [String: Any])?["data"] ?? p["data"]) as? String
-                    return data.flatMap { Data(base64Encoded: $0) }.flatMap { smallThumb($0) }
-                }
-                let line = text.components(separatedBy: "\n")[0].dropFirst("[Margin] ".count)
-                send(["type": "activity", "text": String(line), "thumbs": thumbs])
-                if line.hasPrefix("Remembered") { pushMemory() }
+                showRead(block["content"] as? [[String: Any]] ?? [["text": block["content"] as? String ?? ""]])
             }
         case "result":
             guard busy else { return }
@@ -1860,6 +1957,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         default: break
         }
     }
+}
+
+/// What the panel says while a tool runs.
+func toolStatus(_ name: String) -> String {
+    name.hasSuffix("screenshot") ? "Taking a screenshot…"
+        : name.hasSuffix("read_document") ? "Reading the document…"
+        : name.hasSuffix("remember") ? "Making a note…"
+        : name.lowercased().contains("search") ? "Searching the web…" : "Fetching page…"
 }
 
 // MARK: - Entry point

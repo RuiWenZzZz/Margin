@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+**ChatGPT**
+- Margin now works with ChatGPT as well as Claude, on your own ChatGPT plan: reading and searching papers, page images, screenshots, web search, memory, About you and saved chats. It runs on OpenAI's Codex, which the ChatGPT app for Mac includes.
+- The model menu lists both. A chat stays with the assistant it was started with; picking one from the other company offers a new chat.
+- Sign in from the panel, sign out from the menu.
+- If Codex is installed and Claude Code isn't, Margin starts with ChatGPT.
+
+**Also**
+- Deleting a saved chat now deletes its transcript at once, instead of at the next launch.
+- Starting a new chat during a reply no longer leaves the bubble spinning.
+
 ## 0.2.1
 
 - New look, matching [ruiwenzzzz.github.io](https://ruiwenzzzz.github.io/): STIX Two type, a solid blue band, coral for highlights. The bubble, the app icon and the project page follow it. Everything works as before.

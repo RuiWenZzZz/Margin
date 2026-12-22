@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Margin — a floating Claude window for reading papers</title>
+<title>Margin — a floating Claude or ChatGPT window for reading papers</title>
 <link rel="icon" type="image/png" href="icon.png">
-<meta name="description" content="Margin is a free, open-source Mac app: a floating bubble beside your PDF viewer or browser for asking Claude about the paper you are reading. Runs on Claude Code with your Claude subscription.">
+<meta name="description" content="Margin is a free, open-source Mac app: a floating bubble beside your PDF viewer or browser for asking Claude or ChatGPT about the paper you are reading. Runs on your own subscription, through Claude Code or Codex.">
 <style>
   /* The look of ruiwenzzzz.github.io */
   @font-face { font-family: "STIX Two"; src: url(stix-two.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
@@ -52,13 +52,13 @@
 <header>
 <div class="wrap">
   <h1>Margin</h1>
-  <p class="lede">A floating Claude window for reading papers on the Mac. Ask about the equation, lemma or figure in front of you, or the whole paper, without leaving your PDF.</p>
+  <p class="lede">A floating Claude or ChatGPT window for reading papers on the Mac. Ask about the equation, lemma or figure in front of you, or the whole paper, without leaving your PDF.</p>
 
   <div class="buttons">
     <a class="btn primary" href="https://github.com/RuiWenZzZz/Margin/releases/latest">Download for Mac</a>
     <a class="btn" href="https://github.com/RuiWenZzZz/Margin">Source on GitHub</a>
   </div>
-  <p class="small">Free and open source (MIT). macOS 13 or later. Requires <a href="https://claude.com/claude-code">Claude Code</a> and a Claude plan that includes it.</p>
+  <p class="small">Free and open source (MIT). macOS 13 or later. Requires <a href="https://claude.com/claude-code">Claude Code</a> and a Claude plan that includes it, or <a href="https://developers.openai.com/codex">Codex</a> and a ChatGPT plan.</p>
 </div>
 </header>
 <main class="wrap">
@@ -68,10 +68,10 @@
   <h2>What it does</h2>
   <div class="grid">
     <div class="card"><h3>Floats beside your paper</h3><p>A small bubble on top of Preview, Skim or your browser. Click it or press <kbd>⌥⌘K</kbd> to open the chat; click elsewhere and it shrinks back. It fades to near-transparent when your mouse leaves.</p></div>
-    <div class="card"><h3>Sees what you see</h3><p>Drag over an equation with <kbd>⌥⌘J</kbd> to attach it. Claude can also take one screenshot of your reading window itself when a question needs it.</p></div>
-    <div class="card"><h3>Reads what the question needs</h3><p>Claude searches the PDF or web page you are reading (arXiv included), reads a few pages or all of it, and looks at a page as an image when formulas or figures matter. The chat shows what it read.</p></div>
+    <div class="card"><h3>Sees what you see</h3><p>Drag over an equation with <kbd>⌥⌘J</kbd> to attach it. The assistant can also take one screenshot of your reading window itself when a question needs it.</p></div>
+    <div class="card"><h3>Reads what the question needs</h3><p>The assistant searches the PDF or web page you are reading (arXiv included), reads a few pages or all of it, and looks at a page as an image when formulas or figures matter. The chat shows what it read.</p></div>
     <div class="card"><h3>Math that renders</h3><p>Answers come back as Markdown with KaTeX, so formulas are typeset, not raw TeX.</p></div>
-    <div class="card"><h3>One-click settings</h3><p>Switch between Opus, Sonnet and Haiku, set the thinking effort, and turn web search on or off under the text box.</p></div>
+    <div class="card"><h3>One-click settings</h3><p>Pick a Claude or ChatGPT model, set the thinking effort, and turn web search on or off under the text box.</p></div>
     <div class="card"><h3>Knows your background</h3><p>Tell it your field once ("PhD student in number theory, new to physics") and answers are pitched at your level.</p></div>
     <div class="card"><h3>Keeps only what you choose</h3><p>Chats are deleted by default; star the ones you want to continue later. Optional memory keeps short notes on your Mac that you can read and delete.</p></div>
   </div>
@@ -85,7 +85,7 @@
       <h3>Pros</h3>
       <ul>
         <li>No copying passages into a browser tab.</li>
-        <li>Runs on your existing Claude subscription: no API key, no per-token bills.</li>
+        <li>Runs on your existing Claude or ChatGPT subscription: no API key, no per-token bills.</li>
         <li>Reads full papers, but never sends more than the question needs.</li>
         <li>Short, precise default answers aimed at researchers; you can rewrite the instructions.</li>
         <li>Small native app, no account, no telemetry.</li>
@@ -95,9 +95,9 @@
       <h3>Limitations</h3>
       <ul>
         <li>Mac only.</li>
-        <li>Needs Claude Code and a plan that includes it; questions use your normal Claude usage.</li>
+        <li>Needs Claude Code or Codex, with a plan that includes it; questions use your normal allowance.</li>
         <li>Not notarized by Apple, so the first launch needs one extra click.</li>
-        <li>Scanned PDFs can't be searched; Claude views a few pages per question as images.</li>
+        <li>Scanned PDFs can't be searched; the assistant views a few pages per question as images.</li>
         <li>Automatic document detection works in Preview, Skim, Safari and Chromium browsers.</li>
       </ul>
     </div>
@@ -105,20 +105,20 @@
 
   <h2>Install</h2>
   <ol class="steps">
-    <li>Install <a href="https://claude.com/claude-code">Claude Code</a>, then run <code>claude</code> once in Terminal and sign in.</li>
+    <li>For Claude, install <a href="https://claude.com/claude-code">Claude Code</a>, then run <code>claude</code> once in Terminal and sign in. For ChatGPT, install the current <a href="https://chatgpt.com/download">ChatGPT app for Mac</a>, which includes Codex; you sign in from Margin.</li>
     <li>Download <a href="https://github.com/RuiWenZzZz/Margin/releases/latest">the latest Margin release</a>, unzip it and drag <b>Margin.app</b> into Applications.</li>
     <li>Open it. macOS says it can't verify the app: click <b>Done</b>, then go to <b>System Settings → Privacy &amp; Security</b> and click <b>Open Anyway</b>. You only do this once.</li>
   </ol>
   <p class="small">Or build it from source with the Xcode Command Line Tools: see the <a href="https://github.com/RuiWenZzZz/Margin#build-from-source">README</a>.</p>
 
   <h2>Privacy</h2>
-  <p>Margin has no server and collects nothing. Your questions and the material you attach go to Anthropic through your own Claude Code, exactly as if you used Claude Code directly.</p>
+  <p>Margin has no server and collects nothing. Your questions and the material you attach go to the company whose assistant you chose, Anthropic through Claude Code or OpenAI through Codex, exactly as if you used those directly.</p>
 
 </main>
 <footer>
 <div class="wrap">
   Made by <a href="https://ruiwenzzzz.github.io/">Rui Wen</a>. <a href="https://github.com/RuiWenZzZz/Margin">Source on GitHub</a>, MIT License.<br>
-  Margin is an independent project, not affiliated with or endorsed by Anthropic.
+  Margin is an independent project, not affiliated with or endorsed by Anthropic or OpenAI.
 </div>
 </footer>
 </body>
