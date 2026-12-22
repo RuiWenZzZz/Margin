@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.0
+
+**Work mode**
+- Margin can now change your own notes. Switch on the pencil, say what to change, and Claude or ChatGPT finds the LaTeX source of the PDF you are reading, edits it and compiles it in the background. If the compile fails, it repairs what it broke.
+- Every change is shown line by line, with Undo.
+- Off in every new chat. It works only in folders you allow, compiles in a macOS sandbox without network, and asks before changing code or running any other command.
+- `Margin --check-work` tests all this on your Mac.
+
+**Ask from anywhere**
+- Click the menu-bar icon, or press ⌥⌘J, and a small bar appears over the page. Type a question straight away, or drag over an equation or figure first to attach it. The region stays marked while you type.
+- The bar sends to the open chat, a new one or a starred one. Esc closes it.
+- The menu is now under a right-click on the menu-bar icon.
+
+**Also**
+- `./build.sh --preview` installs a test copy next to the Margin you use.
+
 ## 0.3.0
 
 **ChatGPT**

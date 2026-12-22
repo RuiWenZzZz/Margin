@@ -355,6 +355,7 @@ enum MCPServer {
         var tools = [readTool]
         if CommandLine.arguments.contains("--screenshots") { tools.append(screenshotTool) }
         if CommandLine.arguments.contains("--memory") { tools.append(rememberTool) }
+        if CommandLine.arguments.contains("--work") { tools += WorkTools.all }
         let offered = tools.compactMap { $0["name"] as? String }
         var lastTurn = -1
         while let line = readLine() {
@@ -367,7 +368,7 @@ enum MCPServer {
             case "initialize":
                 result = ["protocolVersion": params["protocolVersion"] as? String ?? "2025-06-18",
                           "capabilities": ["tools": [String: Any]()],
-                          "serverInfo": ["name": "margin", "version": "0.3"]]
+                          "serverInfo": ["name": "margin", "version": "0.4"]]
             case "ping":
                 break
             case "tools/list":
@@ -392,6 +393,7 @@ enum MCPServer {
     }
 
     static func call(_ name: String, _ args: [String: Any], _ ctx: [String: Any]) -> [String: Any] {
+        if WorkTools.names.contains(name) { return WorkTools.call(name, args, ctx) }
         let doc = pickDocument(args["doc"] as? Int, ctx)
         switch name {
         case "read_document":

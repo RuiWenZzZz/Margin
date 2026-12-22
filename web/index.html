@@ -18,6 +18,7 @@
     <symbol id="i-screen" viewBox="0 0 16 16"><path d="M3 3h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm5 8v2.5m-2.5 0h5"/></symbol>
     <symbol id="i-doc" viewBox="0 0 16 16"><path d="M9 2H4.5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V5.5zm0 0v3.5h3.5M6 8.5h4M6 11h4"/></symbol>
     <symbol id="i-web" viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM2 8h12M8 2c2 2 2.6 4 2.6 6S10 12 8 14c-2-2-2.6-4-2.6-6S6 4 8 2z"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 16 16"><path d="M3 13l.7-3L10.6 3.1a1.2 1.2 0 0 1 1.7 0l.6.6a1.2 1.2 0 0 1 0 1.7L6 12.3zM9.3 4.4l2.3 2.3"/></symbol>
     <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 2.2l1.75 3.6 3.95.55-2.87 2.76.7 3.92L8 11.15l-3.53 1.88.7-3.92L2.3 6.35l3.95-.55z"/></symbol>
     <symbol id="i-history" viewBox="0 0 16 16"><path d="M2.6 6.2A5.7 5.7 0 1 1 2.3 8.6M2.4 3v3.3h3.3M8 5v3.2l2.2 1.4"/></symbol>
     <symbol id="i-new" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
@@ -44,7 +45,7 @@
       <div class="starters">
         <button data-ask="Summarize this paper."><svg><use href="#i-doc"/></svg><span><b>Summarize it</b><i>Setting, results and key idea</i></span></button>
         <button data-ask="Explain what is on my screen."><svg><use href="#i-screen"/></svg><span><b>Explain what I'm looking at</b><i>The page in front of you</i></span></button>
-        <button data-act="captureRegion"><svg><use href="#i-region"/></svg><span><b>Pick an equation or figure</b><i>Drag over it, from anywhere: <kbd>⌥⌘J</kbd></i></span></button>
+        <button data-act="captureRegion"><svg><use href="#i-region"/></svg><span><b>Pick an equation or figure</b><i>Drag over it. From anywhere: <kbd>⌥⌘J</kbd></i></span></button>
       </div>
       <p class="small">You can also drop a PDF or image here. <kbd>⌥⌘K</kbd> shows and hides Margin.</p>
       <p class="small about-hint" hidden><a href="#" class="about-link">Tell Margin your field</a> and it will pitch answers at your level.</p>
@@ -61,10 +62,11 @@
       <div id="chips"></div>
       <textarea id="input" rows="1" placeholder="Ask about what you're reading…" aria-label="Your question"></textarea>
       <div class="tools">
-        <button id="btn-region" class="icon" title="Screenshot a region (⌥⌘J)" aria-label="Screenshot a region"><svg><use href="#i-region"/></svg></button>
+        <button id="btn-region" class="icon" title="Screenshot a region" aria-label="Screenshot a region"><svg><use href="#i-region"/></svg></button>
         <button id="btn-screen" class="icon" title="Screenshot the whole screen" aria-label="Screenshot the screen"><svg><use href="#i-screen"/></svg></button>
         <button id="btn-doc" class="icon" title="Attach the document you're reading, so this chat stays with it" aria-label="Attach the open document"><svg><use href="#i-doc"/></svg></button>
         <button id="btn-web" class="icon toggle" title="Web search" aria-label="Web search"><svg><use href="#i-web"/></svg></button>
+        <button id="btn-work" class="icon toggle" title="Work mode: change the source of what you're reading" aria-label="Work mode" aria-pressed="false"><svg><use href="#i-edit"/></svg></button>
         <span class="spacer"></span>
         <button id="btn-model" class="picker" title="Model" aria-haspopup="menu"></button>
         <select id="sel-effort" class="picker" title="Thinking effort" aria-label="Thinking effort">

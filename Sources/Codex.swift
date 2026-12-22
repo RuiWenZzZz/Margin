@@ -62,6 +62,7 @@ enum CodexHome {
         var mcpArgs = ["--mcp"]
         if Settings.autoScreenshots { mcpArgs.append("--screenshots") }
         if Settings.memory { mcpArgs.append("--memory") }
+        if Settings.work { mcpArgs.append("--work") }
         let me = Bundle.main.executablePath ?? CommandLine.arguments[0]
         let config = """
         # Written by Margin each time it starts Codex. Changes here are lost.
@@ -128,7 +129,7 @@ enum CodexHome {
         default_tools_approval_mode = "approve"
         omit_tools_from = ["deferred", "code_mode"]
         required = true
-        tool_timeout_sec = 120
+        tool_timeout_sec = \(Settings.work ? 1800 : 120)
         """
         try (config + "\n").write(to: url.appendingPathComponent("config.toml"), atomically: true, encoding: .utf8)
     }

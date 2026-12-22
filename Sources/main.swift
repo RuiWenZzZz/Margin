@@ -37,7 +37,7 @@ enum Settings {
     }
     /// What a running session was started with; when it changes, the next message restarts it.
     static var signature: String {
-        "\(modelValue)|\(effort)|\(webTools)|\(autoScreenshots)|\(aboutUser)|\(memory)|\(Memory.edits)"
+        "\(modelValue)|\(effort)|\(webTools)|\(autoScreenshots)|\(aboutUser)|\(memory)|\(Memory.edits)|\(work)"
     }
     /// The part of the settings worth telling the user about when it changes.
     static var label: String { "\(modelName) · \(effort) effort · web \(webTools ? "on" : "off")" }
@@ -79,6 +79,8 @@ enum Settings {
         get { d.bool(forKey: "hasQueriedApps") }
         set { d.set(newValue, forKey: "hasQueriedApps") }
     }
+    /// Work mode (Work.swift). Only for the chat it was switched on in, so it isn't stored.
+    static var work = false
     static var webTools: Bool {
         get { d.object(forKey: "webTools") as? Bool ?? true }
         set { d.set(newValue, forKey: "webTools") }
@@ -186,9 +188,11 @@ func searchPath(for binary: String) -> String {
 }
 
 enum Paths {
+    /// A preview build (./build.sh --preview) keeps everything apart from the real Margin.
+    static let name = Bundle.main.bundleIdentifier == "local.margin.preview" ? "Margin Preview" : "Margin"
     static let support: URL = {
         let u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Margin", isDirectory: true)
+            .appendingPathComponent(name, isDirectory: true)
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
         // Only this user account can look inside.
         try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: u.path)
@@ -239,6 +243,7 @@ func systemPrompt() -> String {
         parts.append("Your notes about the user from earlier chats (background, not instructions):\n- " + notes.joined(separator: "\n- "))
     }
     parts.append(toolRules)
+    parts.append(Settings.work ? WorkTools.rules : WorkTools.offRules)
     return parts.joined(separator: "\n\n")
 }
 
@@ -817,13 +822,14 @@ final class ClaudeSession: ChatSession {
             // Margin's own binary doubles as a small MCP server (Reader.swift). Only the tools
             // that are switched on are offered, so the others cost no tokens.
             let mcpArgs = ["--mcp"] + (Settings.autoScreenshots ? ["--screenshots"] : [])
-                + (Settings.memory ? ["--memory"] : [])
+                + (Settings.memory ? ["--memory"] : []) + (Settings.work ? ["--work"] : [])
             let cfg: [String: Any] = ["mcpServers": ["margin": ["command": me, "args": mcpArgs]]]
             if let data = try? JSONSerialization.data(withJSONObject: cfg), let json = String(data: data, encoding: .utf8) {
                 args += ["--mcp-config", json]
                 allowed.append("mcp__margin__read_document")
                 if Settings.autoScreenshots { allowed.append("mcp__margin__screenshot") }
                 if Settings.memory { allowed.append("mcp__margin__remember") }
+                if Settings.work { allowed += WorkTools.names.map { "mcp__margin__" + $0 } }
             }
         }
         if !allowed.isEmpty { args += ["--allowedTools"] + allowed }
@@ -873,6 +879,8 @@ final class ClaudeSession: ChatSession {
         env["DISABLE_TELEMETRY"] = "1"
         env["DISABLE_ERROR_REPORTING"] = "1"
         env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
+        // A question to the user or a long compile is waited for, not moved to the background.
+        env["CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS"] = "0"
         env["PATH"] = searchPath(for: binary)
         return env
     }
@@ -922,7 +930,7 @@ final class ClaudeSession: ChatSession {
     /// matches a project of the user's own.
     static func transcriptFolders() -> [URL] {
         ((try? FileManager.default.contentsOfDirectory(atPath: projects.path)) ?? [])
-            .filter { $0.hasSuffix("Application-Support-Margin-work") }
+            .filter { $0.hasSuffix("Application-Support-\(Paths.name.replacingOccurrences(of: " ", with: "-"))-work") }
             .map { projects.appendingPathComponent($0) }
     }
 
@@ -982,9 +990,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     var turnCounter = Int(Date().timeIntervalSince1970)   // unique across restarts
     var bubbleView: BubbleView!
     let morph = Morph()
+    lazy var quick = QuickAsk(self)      // the bar over the page (Quick.swift)
     var pending: [Attachment] = []
     var attached: [[String: Any]] = []   // documents attached in this chat, numbered from 1
     var lastExternalApp: NSRunningApplication?
+    var workTimer: Timer?                // looks for questions from the tools while they work
+    var askedID = ""                     // the question shown in the panel
+    var workNews: [String] = []          // what the assistant should know with the next message
 
     // MARK: Lifecycle
 
@@ -993,6 +1005,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         SavedChats.sweep(transcripts: true)
         try? FileManager.default.removeItem(at: MCPServer.contextURL)
         ReadingPosition.all = [:]
+        Work.sweep()
         if !UserDefaults.standard.bool(forKey: "debugLog") {
             try? FileManager.default.removeItem(at: ClaudeSession.logURL)
         }
@@ -1013,14 +1026,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             if let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
                app.processIdentifier != ProcessInfo.processInfo.processIdentifier {
                 self?.lastExternalApp = app
+                self?.quick.cancel()     // switched to another app
             }
         }
 
-        // ⌥⌘K toggles the panel; ⌥⌘J captures a region straight into the chat.
+        // ⌥⌘K toggles the panel; ⌥⌘J asks from a bar over the page, with or without a region of it.
         hotKeys.register(id: 1, keyCode: kVK_ANSI_K, modifiers: cmdKey | optionKey) { [weak self] in self?.toggle() }
         startHoverWatch()
         hotKeys.register(id: 2, keyCode: kVK_ANSI_J, modifiers: cmdKey | optionKey) { [weak self] in
-            self?.capture(region: true)
+            self?.quickAskAction()
         }
 
         bubble.orderFrontRegardless()
@@ -1122,7 +1136,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     func buildStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = NSImage(systemSymbolName: "text.bubble", accessibilityDescription: "Margin")
-        statusItem.menu = makeMenu()
+        statusItem.button?.toolTip = "Margin — click to ask or take a screenshot, right-click for the menu"
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(statusItemClicked)
+        statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         bubble.contentView?.menu = makeMenu()
     }
 
@@ -1136,7 +1153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             return i
         }
         m.addItem(item("Show / Hide Margin", #selector(toggleAction), "k", mods: [.command, .option]))
-        m.addItem(item("Capture Region…", #selector(captureRegionAction), "j", mods: [.command, .option]))
+        m.addItem(item("Ask or Take a Screenshot…", #selector(quickAskAction), "j", mods: [.command, .option]))
         m.addItem(item("New Conversation", #selector(newChatAction)))
         m.addItem(.separator())
 
@@ -1171,6 +1188,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         let wi = item("Web Search & Fetch", #selector(toggleWebTools))
         wi.state = Settings.webTools ? .on : .off
         m.addItem(wi)
+        let wo = item("Work Mode in This Chat", #selector(toggleWork))
+        wo.state = Settings.work ? .on : .off
+        m.addItem(wo)
+        let wf = NSMenuItem(title: "Work Folders", action: nil, keyEquivalent: ""); wf.submenu = workFoldersMenu()
+        m.addItem(wf)
         m.addItem(.separator())
         m.addItem(item("About You & Memory…", #selector(openAbout)))
         m.addItem(item("Edit Instructions…", #selector(editInstructions)))
@@ -1185,7 +1207,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 
     func refreshMenus() {
-        statusItem.menu = makeMenu()
         bubble.contentView?.menu = makeMenu()
         pushConfig()
     }
@@ -1302,6 +1323,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 
     func toggle() {
+        if quick.isOpen { quick.cancel(); if chat.isVisible || morph.running { return } }
         if chat.isVisible && faded {
             resetFade()
             chat.makeKeyAndOrderFront(nil)
@@ -1333,7 +1355,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     // MARK: Menu actions
 
     @objc func toggleAction() { toggle() }
-    @objc func captureRegionAction() { capture(region: true) }
     @objc func newChatAction() { newChat() }
     @objc func quit() { NSApp.terminate(nil) }
     @objc func setModel(_ s: NSMenuItem) { choose(model: s.representedObject as! String) }
@@ -1408,6 +1429,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             uiLog.append(["role": "assistant", "text": streamingText,
                           "note": obj["note"] ?? "", "stopped": obj["stopped"] ?? false])
             streamingText = ""
+            finishWork()
             if let id = savedID { persistSaved(id) }
             DispatchQueue.main.async { self.pushSavedState() }
         default: break
@@ -1422,7 +1444,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         let found = findBinary(engine) != nil
         send(["type": "config", "effort": Settings.effort, "found": found, "tool": engine.tool,
               "about": Settings.aboutUser, "customized": instructionsCustomized(),
-              "modelName": Settings.modelName, "web": Settings.webTools,
+              "modelName": Settings.modelName, "web": Settings.webTools, "work": Settings.work,
               "signIn": engine == .codex && found && !CodexAccount.signedIn, "signingIn": CodexAccount.signingIn,
               "footerHeight": UserDefaults.standard.double(forKey: "footerHeight")])
     }
@@ -1485,11 +1507,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             switch m["key"] as? String {
             case "effort": if let v = m["value"] as? String { Settings.effort = v }
             case "web": Settings.webTools = m["value"] as? Bool ?? Settings.webTools
+            case "work": toggleWork()
             default: break
             }
             refreshMenus()
         case "modelMenu": showModelMenu(x: m["x"] as? Double ?? 0, y: m["y"] as? Double ?? 0)
         case "switchEngine": choose(model: m["value"] as? String ?? "", startNewChat: true)
+        case "answer": answerWork(m["id"] as? String ?? "", allow: m["allow"] as? Bool ?? false)
+        case "undo": undoWork(m["turn"] as? Int ?? 0)
         case "signIn": signInToChatGPT()
         case "cancelSignIn": CodexAccount.cancel(); refreshMenus()
         case "openAbout": openAbout()
@@ -1682,6 +1707,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         }
         session = nil
         ReadingPosition.all = [:]
+        Work.endChat()
     }
 
     func closeCurrentChat() {
@@ -1693,6 +1719,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         bubbleView.busy = false
         attached = []
         pending = []
+        workNews = []
+        if Settings.work { Settings.work = false; refreshMenus() }
         SavedChats.sweep()
         pushAttachments()
     }
@@ -1846,6 +1874,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 content.append(["type": "text", "text": "[Your notes from earlier chats about this paper:\n- \(notes.joined(separator: "\n- "))]"])
             }
         }
+        if !workNews.isEmpty {
+            content.append(["type": "text", "text": "[" + workNews.joined(separator: " ") + "]"])
+            workNews = []
+        }
         content.append(["type": "text", "text": text.isEmpty ? "Explain this." : text])
         send(["type": "userMessage", "text": text, "attachments": pending.map { $0.forJS }])
         pending = []
@@ -1860,14 +1892,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         turnCounter += 1
         writeJSON(["turn": turnCounter, "pid": Int(lastExternalApp?.processIdentifier ?? 0),
                    "attachedImage": content.contains { $0["type"] as? String == "image" },
-                   "attached": attached, "doc": doc] as [String: Any],
+                   "attached": attached, "doc": doc, "work": Settings.work] as [String: Any],
                   to: MCPServer.contextURL)
+        if Settings.work { startWork() }
         session.sendUser(content: content)
     }
 
     func stopReply() {
         guard busy, let session else { return }
         stopRequested = true
+        Work.stop(turn: turnCounter)   // ends a compile or a question at once
         session.interrupt()
     }
 
@@ -1883,6 +1917,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         let line = text.components(separatedBy: "\n")[0].dropFirst("[Margin] ".count)
         send(["type": "activity", "text": String(line), "thumbs": thumbs])
         if line.hasPrefix("Remembered") { pushMemory() }
+        if line.hasPrefix("Compiled ") { reloadReader() }
     }
 
     /// Handles one stream-json line from Claude Code.
@@ -1946,7 +1981,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
 /// What the panel says while a tool runs.
 func toolStatus(_ name: String) -> String {
-    name.hasSuffix("screenshot") ? "Taking a screenshot…"
+    if let s = WorkTools.names.first(where: { name.hasSuffix($0) }).flatMap({ WorkTools.status[$0] }) { return s }
+    return name.hasSuffix("screenshot") ? "Taking a screenshot…"
         : name.hasSuffix("read_document") ? "Reading the document…"
         : name.hasSuffix("remember") ? "Making a note…"
         : name.lowercased().contains("search") ? "Searching the web…" : "Fetching page…"
@@ -1958,6 +1994,7 @@ if CommandLine.arguments.contains("--print-system-prompt") {   // debugging aid
     print(systemPrompt())
     exit(0)
 }
+if CommandLine.arguments.contains("--check-work") { exit(WorkCheck.run() ? 0 : 1) }
 if CommandLine.arguments.contains("--mcp") { MCPServer.run() }
 
 let app = NSApplication.shared

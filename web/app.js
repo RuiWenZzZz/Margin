@@ -106,6 +106,85 @@ function finishAnswer(el, raw) {
   el.appendChild(b);
 }
 
+// ---------- Work mode ----------
+
+// A question from the tools. The assistant waits until it is answered.
+function askUser(q) {
+  document.querySelectorAll(".ask").forEach((n) => n.remove());
+  const el = make("div", "ask");
+  el.setAttribute("role", "group");
+  const text = make("div", "ask-text");
+  if (q.kind === "command") {
+    text.append(make("b", "", `Run this command for ${q.who}?`));
+    if (q.why) text.append(make("div", "", q.why));
+    el.append(text, make("pre", "", q.subject),
+      make("div", "small", `Runs in ${q.folder}, without network, and can write only there. Undo doesn't cover it.`));
+  } else if (q.kind === "file") {
+    text.append(make("b", "", `Let ${q.who} change this file?`));
+    el.append(text, make("div", "path", q.subject), make("div", "small", "It isn't a LaTeX or text file, so Margin asks first. This covers the rest of this chat."));
+  } else {
+    text.append(make("b", "", `Let ${q.who} change notes in this folder?`));
+    el.append(text, make("div", "path", q.subject), make("div", "small", "Includes everything inside it, and Margin won't ask again for it. Earlier versions are kept, and you can remove the folder under ⋯ → Work Folders."));
+  }
+  const row = make("div", "ask-actions");
+  const answer = (allow) => { bridge("answer", { id: q.id, allow }); el.remove(); setActivity("Working…"); };
+  const no = make("button", "", q.kind === "command" ? "Don't run" : "Don't allow");
+  const yes = make("button", "primary", q.kind === "command" ? "Run once" : q.kind === "file" ? "Allow" : "Allow folder");
+  no.onclick = () => answer(false);
+  yes.onclick = () => answer(true);
+  row.append(no, yes);
+  el.append(row);
+  log.appendChild(el);
+  setActivity("Waiting for your answer…");
+  scrollToEnd(true);
+}
+
+// What was changed for one question, with the lines before and after, and Undo.
+function addChanges(c) {
+  const el = make("div", "changes");
+  el.dataset.turn = c.turn;
+  const head = make("div", "changes-head");
+  const count = c.files.reduce((n, f) => n + f.hunks.length, 0);
+  head.append(make("b", "", c.files.length === 1
+    ? (c.files[0].new ? "Created " : "Changed ") + c.files[0].name
+    : `${count} changes in ${c.files.length} files`));
+  const undo = make("button", "", "Undo");
+  undo.onclick = () => { undo.disabled = true; bridge("undo", { turn: c.turn }); setTimeout(() => (undo.disabled = false), 1500); };
+  head.append(undo);
+  el.append(head);
+  const details = make("details");
+  details.append(make("summary", "", "Show what changed"));
+  for (const f of c.files) {
+    for (const h of f.hunks) {
+      details.append(make("div", "where", `${f.name}, line ${h.line}${h.all ? " and elsewhere" : ""}`));
+      const pre = make("pre");
+      for (const [sign, cls, text] of diffLines(h.old, h.new)) pre.append(make("span", cls, sign + " " + text));
+      details.append(pre);
+    }
+  }
+  el.append(details);
+  if (c.undone) markUndone(el);
+  log.appendChild(el);
+  scrollToEnd();
+}
+function markUndone(el) {
+  el.classList.add("undone");
+  el.querySelector(".changes-head button").replaceWith(make("span", "small", "Undone"));
+}
+// Common first and last lines are shown once, as context.
+function diffLines(a, b) {
+  const x = a ? a.split("\n") : [], y = b ? b.split("\n") : [];
+  let i = 0, j = 0;
+  while (i < x.length && i < y.length && x[i] === y[i]) i++;
+  while (j < x.length - i && j < y.length - i && x[x.length - 1 - j] === y[y.length - 1 - j]) j++;
+  return [
+    ...x.slice(Math.max(0, i - 1), i).map((t) => [" ", "same", t]),
+    ...x.slice(i, x.length - j).map((t) => ["−", "del", t]),
+    ...y.slice(i, y.length - j).map((t) => ["+", "add", t]),
+    ...x.slice(x.length - j, x.length - j + 1).map((t) => [" ", "same", t]),
+  ];
+}
+
 function startAssistant() {
   const el = document.createElement("div");
   el.className = "msg assistant";
@@ -211,6 +290,9 @@ window.App = {
         renderSignIn(ev.signIn, ev.signingIn);
         $("sel-effort").value = ev.effort;
         $("btn-web").classList.toggle("on", !!ev.web);
+        $("btn-work").classList.toggle("on", !!ev.work);
+        $("btn-work").setAttribute("aria-pressed", !!ev.work);
+        input.placeholder = ev.work ? "Ask, or say what to change…" : "Ask about what you're reading…";
         aboutText = ev.about || "";
         showAboutHint = !aboutText && !ev.customized;
         updateAboutHint();
@@ -221,6 +303,7 @@ window.App = {
       case "context": renderMeter(ev.tokens); break;
       case "memory": renderMemory(ev.on, ev.items); break;
       case "focus": input.focus(); break;
+      case "draft": if (ev.text) { input.value = ev.text; autosize(); } break;
       case "attachments": renderChips(ev.items); break;
       case "userMessage": addUserMessage(ev.text, ev.attachments); break;
       case "assistantStart": setBusy(true); startAssistant(); break;
@@ -236,6 +319,12 @@ window.App = {
         setBusy(false);
         break;
       case "activity": addActivity(ev.text, ev.thumbs); break;
+      case "question": askUser(ev); break;
+      case "questionDone": document.querySelectorAll(".ask").forEach((n) => n.remove()); break;
+      case "changes": addChanges(ev); break;
+      case "undone":
+        if (ev.all) document.querySelectorAll(`.changes[data-turn="${ev.turn}"]:not(.undone)`).forEach(markUndone);
+        break;
       case "notice": addNote(ev.text); break;
       case "error": addNote(ev.text, true); break;
       case "savedState": {
@@ -254,6 +343,7 @@ window.App = {
         for (const it of ev.items) {
           if (it.role === "user") addUserMessage(it.text, it.attachments || []);
           else if (it.role === "activity") addActivity(it.text, it.thumbs);
+          else if (it.role === "changes") addChanges(it);
           else if (it.role === "shot") addActivity(it.caption, [it.thumb]);   // saved by 0.1
           else if (it.role === "assistant") {
             if (it.text && it.text.trim()) {
@@ -364,6 +454,7 @@ $("btn-model").onclick = (e) => {
 };
 $("sel-effort").onchange = (e) => bridge("setSetting", { key: "effort", value: e.target.value });
 $("btn-web").onclick = () => bridge("setSetting", { key: "web", value: !$("btn-web").classList.contains("on") });
+$("btn-work").onclick = () => bridge("setSetting", { key: "work" });
 $("btn-send").onclick = () => (busy ? bridge("stop") : submit());
 $("btn-new").onclick = () => bridge("newChat");
 $("btn-star").onclick = () => bridge("toggleSaved");
