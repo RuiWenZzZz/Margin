@@ -163,24 +163,6 @@ function renderChips(items) {
   }
 }
 
-// The model menu, with a group for each company. Filled only when the list changes, so an open
-// menu isn't disturbed.
-let modelsShown = "";
-function renderModels(groups, value) {
-  const sel = $("sel-model"), key = JSON.stringify(groups);
-  if (key !== modelsShown) {
-    modelsShown = key;
-    sel.innerHTML = "";
-    for (const g of groups) {
-      const box = make("optgroup");
-      box.label = g.name;
-      for (const m of g.items) { const o = make("option", "", m.name); o.value = m.value; box.appendChild(o); }
-      sel.appendChild(box);
-    }
-  }
-  sel.value = value;
-}
-
 function renderSignIn(needed, waiting) {
   signIn = needed;
   $("signin").hidden = !needed;
@@ -224,7 +206,8 @@ window.App = {
         $("doc").classList.toggle("err", !ev.found);
         if (!ev.found) $("doc").textContent = ev.tool + " not found";
         else if ($("doc").textContent.endsWith(" not found")) $("doc").textContent = "";
-        renderModels(ev.models, ev.model);
+        $("btn-model").textContent = ev.modelName;
+        $("btn-model").setAttribute("aria-label", "Model: " + ev.modelName);
         renderSignIn(ev.signIn, ev.signingIn);
         $("sel-effort").value = ev.effort;
         $("btn-web").classList.toggle("on", !!ev.web);
@@ -374,7 +357,11 @@ document.addEventListener("keydown", (e) => {
   if (e.metaKey && e.key.toLowerCase() === "n") { e.preventDefault(); bridge("newChat"); }
 });
 
-$("sel-model").onchange = (e) => bridge("setSetting", { key: "model", value: e.target.value });
+// The model menu is a native one, because it has submenus.
+$("btn-model").onclick = (e) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  bridge("modelMenu", { x: r.left, y: r.top });
+};
 $("sel-effort").onchange = (e) => bridge("setSetting", { key: "effort", value: e.target.value });
 $("btn-web").onclick = () => bridge("setSetting", { key: "web", value: !$("btn-web").classList.contains("on") });
 $("btn-send").onclick = () => (busy ? bridge("stop") : submit());

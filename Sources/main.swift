@@ -17,7 +17,7 @@ import PDFKit
 enum Settings {
     private static let d = UserDefaults.standard
     static var model: String {
-        get { d.string(forKey: "ccModel") ?? "opus" }   // Claude Code alias: opus | sonnet | haiku
+        get { d.string(forKey: "ccModel") ?? "opus" }   // an alias (newest Opus) or a full model id
         set { d.set(newValue, forKey: "ccModel") }
     }
     /// Which assistant answers. A chat stays with the one it was started with.
@@ -33,7 +33,7 @@ enum Settings {
     /// The chosen model as the menus know it, such as "claude:opus".
     static var modelValue: String { engine.rawValue + ":" + (engine == .claude ? model : codexModel) }
     static var modelName: String {
-        engine == .claude ? model.capitalized : CodexModels.current?["name"] as? String ?? "ChatGPT"
+        ModelList.current?.name ?? (engine == .claude ? ClaudeModels.name(model) ?? model.capitalized : "ChatGPT")
     }
     /// What a running session was started with; when it changes, the next message restarts it.
     static var signature: String {
@@ -98,9 +98,9 @@ enum Settings {
 /// the usual install locations (native installer, Homebrew, npm/bun/volta globals, nvm), the copy
 /// inside the ChatGPT app (Codex only), the one bundled with the VS Code / Cursor / Windsurf
 /// extension (newest version), and finally the user's login shell (`command -v …`), which also
-/// covers custom PATH setups. The result is cached.
+/// covers custom PATH setups but is slow, so `askShell: false` skips it. The result is cached.
 private var foundBinaries: [Engine: String] = [:]
-func findBinary(_ engine: Engine) -> String? {
+func findBinary(_ engine: Engine, askShell: Bool = true) -> String? {
     let fm = FileManager.default
     let cmd = engine.rawValue
     if let p = UserDefaults.standard.string(forKey: "\(cmd)Path"), fm.isExecutableFile(atPath: p) { return p }
@@ -146,7 +146,7 @@ func findBinary(_ engine: Engine) -> String? {
         return p
     }
     // Last resort: ask the user's login shell, which knows their PATH.
-    if let p = pathFromLoginShell(engine), fm.isExecutableFile(atPath: p) {
+    if askShell, let p = pathFromLoginShell(engine), fm.isExecutableFile(atPath: p) {
         foundBinaries[engine] = p
         return p
     }
@@ -830,21 +830,7 @@ final class ClaudeSession: ChatSession {
         // Settings changed mid-conversation: restart Claude Code on the same conversation.
         if let resume { args += ["--resume", resume] }
         process.arguments = args
-        // Make sure Claude Code uses the subscription login, never an API key that
-        // happens to be in the environment.
-        var env = ProcessInfo.processInfo.environment
-        env.removeValue(forKey: "ANTHROPIC_API_KEY")
-        env.removeValue(forKey: "ANTHROPIC_AUTH_TOKEN")
-        env["MAX_MCP_OUTPUT_TOKENS"] = "100000"   // room for read_document
-        // Keep the conversation cached for an hour: people pause between questions about a paper,
-        // and without this a pause of five minutes means paying for the whole paper again.
-        env["ENABLE_PROMPT_CACHING_1H"] = "1"
-        // Nothing beyond the conversation itself leaves the Mac, and Claude Code keeps no notes.
-        env["DISABLE_TELEMETRY"] = "1"
-        env["DISABLE_ERROR_REPORTING"] = "1"
-        env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
-        env["PATH"] = searchPath(for: binary)
-        process.environment = env
+        process.environment = ClaudeSession.environment(binary)
         process.standardInput = stdin
         process.standardOutput = stdout
         process.standardError = stderr
@@ -871,6 +857,24 @@ final class ClaudeSession: ChatSession {
         }
         ClaudeSession.log("=== start \(Date()) \(binary) \(args.filter { !$0.contains("\n") }.joined(separator: " "))")
         try process.run()
+    }
+
+    static func environment(_ binary: String) -> [String: String] {
+        // Make sure Claude Code uses the subscription login, never an API key that
+        // happens to be in the environment.
+        var env = ProcessInfo.processInfo.environment
+        env.removeValue(forKey: "ANTHROPIC_API_KEY")
+        env.removeValue(forKey: "ANTHROPIC_AUTH_TOKEN")
+        env["MAX_MCP_OUTPUT_TOKENS"] = "100000"   // room for read_document
+        // Keep the conversation cached for an hour: people pause between questions about a paper,
+        // and without this a pause of five minutes means paying for the whole paper again.
+        env["ENABLE_PROMPT_CACHING_1H"] = "1"
+        // Nothing beyond the conversation itself leaves the Mac, and Claude Code keeps no notes.
+        env["DISABLE_TELEMETRY"] = "1"
+        env["DISABLE_ERROR_REPORTING"] = "1"
+        env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
+        env["PATH"] = searchPath(for: binary)
+        return env
     }
 
     /// Everything Claude Code prints, for diagnosing problems. Off by default, because it holds
@@ -1001,6 +1005,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         buildBubble()
         buildChat()
         buildStatusItem()
+        ClaudeModels.refresh { [weak self] in self?.refreshMenus() }
 
         lastExternalApp = NSWorkspace.shared.frontmostApplication
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -1135,18 +1140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         m.addItem(item("New Conversation", #selector(newChatAction)))
         m.addItem(.separator())
 
-        let modelMenu = NSMenu()
-        for (heading, models) in modelChoices() {
-            if modelMenu.numberOfItems > 0 { modelMenu.addItem(.separator()) }
-            modelMenu.addItem(NSMenuItem(title: heading, action: nil, keyEquivalent: ""))
-            for (value, title) in models {
-                let i = item(title, #selector(setModel(_:)))
-                i.representedObject = value
-                i.state = Settings.modelValue == value ? .on : .off
-                modelMenu.addItem(i)
-            }
-        }
-        let mi = NSMenuItem(title: "Model", action: nil, keyEquivalent: ""); mi.submenu = modelMenu
+        let mi = NSMenuItem(title: "Model", action: nil, keyEquivalent: ""); mi.submenu = modelMenu()
         m.addItem(mi)
 
         let effortMenu = NSMenu()
@@ -1188,12 +1182,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         m.addItem(.separator())
         m.addItem(item("Quit Margin", #selector(quit), "q"))
         return m
-    }
-
-    /// The models to choose from: a heading for each engine, then (value, name) pairs.
-    func modelChoices() -> [(String, [(String, String)])] {
-        [("Claude", [("claude:opus", "Opus"), ("claude:sonnet", "Sonnet"), ("claude:haiku", "Haiku")]),
-         ("ChatGPT", CodexModels.choices.map { ("codex:" + $0.id, $0.name) })]
     }
 
     func refreshMenus() {
@@ -1432,12 +1420,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     func pushConfig() {
         let engine = Settings.engine
         let found = findBinary(engine) != nil
-        let models: [[String: Any]] = modelChoices().map { group in
-            ["name": group.0, "items": group.1.map { ["value": $0.0, "name": $0.1] }]
-        }
         send(["type": "config", "effort": Settings.effort, "found": found, "tool": engine.tool,
               "about": Settings.aboutUser, "customized": instructionsCustomized(),
-              "models": models, "model": Settings.modelValue, "web": Settings.webTools,
+              "modelName": Settings.modelName, "web": Settings.webTools,
               "signIn": engine == .codex && found && !CodexAccount.signedIn, "signingIn": CodexAccount.signingIn,
               "footerHeight": UserDefaults.standard.double(forKey: "footerHeight")])
     }
@@ -1498,12 +1483,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             }
         case "setSetting":
             switch m["key"] as? String {
-            case "model": if let v = m["value"] as? String { choose(model: v) }
             case "effort": if let v = m["value"] as? String { Settings.effort = v }
             case "web": Settings.webTools = m["value"] as? Bool ?? Settings.webTools
             default: break
             }
             refreshMenus()
+        case "modelMenu": showModelMenu(x: m["x"] as? Double ?? 0, y: m["y"] as? Double ?? 0)
         case "switchEngine": choose(model: m["value"] as? String ?? "", startNewChat: true)
         case "signIn": signInToChatGPT()
         case "cancelSignIn": CodexAccount.cancel(); refreshMenus()

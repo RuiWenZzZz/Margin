@@ -17,7 +17,7 @@ Margin uses the subscription you already have: Claude, through [Claude Code](htt
 - **Reads only what the question needs.** Margin opens the PDF in Preview or Skim, or the page or PDF in your browser (arXiv pages are read as the PDF), on your Mac. The assistant then searches it for a phrase, reads a few pages, or reads through to the end for a summary. When exact formulas or a figure matter, it looks at that page as an image, which also works for scans.
 - **Shows what it read.** A line in the chat says each time which pages were read, searched or looked at.
 - **Math that renders.** Replies are Markdown with KaTeX, so `$\pi_*(\mathrm{MU})$` comes out as typeset math, not raw TeX.
-- **Claude or ChatGPT.** Everything here works with both. Choose a model from either in the menu under the text box; a chat stays with the assistant it was started with.
+- **Claude or ChatGPT.** Everything here works with both. Choose a model from either in the menu under the text box: the newest of each family first, earlier versions under **Other Models**. A chat stays with the assistant it was started with.
 - **Quick settings.** Model, thinking effort and web search are one click away under the text box.
 - **Keep the chats you care about.** Conversations are discarded by default. Click ☆ to save one, and reopen it later from History to continue it.
 - **Drop files in.** Drop or paste PDFs and images onto the panel or the bubble. You can attach several papers and ask about them together.
@@ -126,6 +126,7 @@ Tips:
 
 - "Summarize this paper" reads the document as far as needed. Follow-up questions use what has already been read, so it doesn't re-read the whole paper.
 - For a question about one equation, a region screenshot (`⌥⌘J`) is the fastest and cheapest.
+- Fable, the largest Claude model, may draw on paid usage credits instead of your plan, depending on the plan. Claude Code's own `/model` menu shows whether it does for you.
 - Haiku or a small ChatGPT model with low effort is quick for small questions. Opus or the top ChatGPT model with higher effort is better for hard ones.
 
 ## Cost and usage
@@ -179,9 +180,10 @@ You can also reset its permissions in System Settings → Privacy & Security.
 
 For the curious and for contributors:
 
-- **App**: Swift/AppKit, three files. `Sources/main.swift` is the app: a floating `NSPanel` hosting a WKWebView chat UI (`web/`: plain HTML/CSS/JS with vendored KaTeX, marked and DOMPurify). `Sources/Reader.swift` is everything the assistant can call. `Sources/Codex.swift` is the ChatGPT side. There is no Xcode project; `build.sh` calls `swiftc` directly.
+- **App**: Swift/AppKit, four files. `Sources/main.swift` is the app: a floating `NSPanel` hosting a WKWebView chat UI (`web/`: plain HTML/CSS/JS with vendored KaTeX, marked and DOMPurify). `Sources/Reader.swift` is everything the assistant can call. `Sources/Codex.swift` is the ChatGPT side, and `Sources/Models.swift` the model menu. There is no Xcode project; `build.sh` calls `swiftc` directly.
 - **Claude**: one long-running `claude -p --input-format stream-json --output-format stream-json` process per conversation. It uses its own working directory, its own system prompt (`instructions.md`, then your "About you" text, then a few rules about the tools; print it with `Margin.app/Contents/MacOS/Margin --print-system-prompt`), and `--setting-sources ""` so your Claude Code projects, CLAUDE.md files and other MCP servers are not loaded. Changing the model or effort restarts the process with `--resume`, so the conversation continues.
-- **ChatGPT**: one `codex app-server` process per conversation, spoken to in JSON-RPC, with the same instructions and tools. It gets its own `CODEX_HOME` inside Margin's folder and a `config.toml` that Margin writes, which switches off everything but Margin's tools and web search. The list of models comes from Codex, so new ones appear without an update of Margin. Codex's databases go to a folder that is deleted when the process ends; a starred chat is reopened from its transcript.
+- **ChatGPT**: one `codex app-server` process per conversation, spoken to in JSON-RPC, with the same instructions and tools. It gets its own `CODEX_HOME` inside Margin's folder and a `config.toml` that Margin writes, which switches off everything but Margin's tools and web search. Codex's databases go to a folder that is deleted when the process ends; a starred chat is reopened from its transcript.
+- **Models**: both lists come from Claude Code and Codex themselves, so new models appear without an update of Margin.
 - **Tools**: Margin's own binary doubles as an MCP server (`Margin --mcp`) providing:
   - `read_document`: search, page ranges, page images, or reading on from a remembered position, using PDFKit. A PDF that changed on disk, such as a draft you recompiled, is read again;
   - `screenshot`: the front window of your reading app, at most one per question;

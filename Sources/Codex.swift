@@ -39,56 +39,6 @@ extension ChatSession {
     func close() { close(deleting: false, wait: false) }
 }
 
-// MARK: - Models
-
-/// The models Codex offers this account. The list comes from Codex, so new models appear by
-/// themselves; the last one is remembered for the menus.
-enum CodexModels {
-    /// Each has id, name, efforts and isDefault.
-    static var all: [[String: Any]] {
-        get { UserDefaults.standard.array(forKey: "codexModels") as? [[String: Any]] ?? [] }
-        set { UserDefaults.standard.set(newValue, forKey: "codexModels") }
-    }
-
-    static func store(_ data: [[String: Any]]) {
-        let list = data.compactMap { m -> [String: Any]? in
-            guard let id = m["id"] as? String, m["hidden"] as? Bool != true else { return nil }
-            if let kinds = m["inputModalities"] as? [String], !kinds.contains("image") { return nil }
-            let efforts = (m["supportedReasoningEfforts"] as? [[String: Any]] ?? []).compactMap { $0["reasoningEffort"] as? String }
-            return ["id": id, "name": m["displayName"] as? String ?? id, "efforts": efforts,
-                    "isDefault": m["isDefault"] as? Bool ?? false]
-        }
-        guard !list.isEmpty else { return }
-        all = list
-        // A model that was chosen and has since been retired: back to the default.
-        if !Settings.codexModel.isEmpty && find(Settings.codexModel) == nil { Settings.codexModel = "" }
-    }
-
-    static func find(_ id: String) -> [String: Any]? { all.first { $0["id"] as? String == id } }
-
-    /// The chosen model, or Codex's default when none was chosen. Nil until the list is known.
-    static var current: [String: Any]? {
-        find(Settings.codexModel) ?? all.first { $0["isDefault"] as? Bool == true }
-    }
-
-    /// For the menus: (value, name). An empty value follows Codex's default as it changes.
-    static var choices: [(id: String, name: String)] {
-        guard !all.isEmpty else { return [("", "ChatGPT")] }
-        return all.map { m -> (id: String, name: String) in
-            let id = m["id"] as? String ?? "", name = m["name"] as? String ?? id
-            return (m["isDefault"] as? Bool == true ? "" : id, name)
-        }
-    }
-
-    /// The chosen thinking effort, or the nearest lower one that the model has.
-    static var effort: String {
-        let order = ["low", "medium", "high", "xhigh", "max"]
-        let wanted = order.firstIndex(of: Settings.effort) ?? 1
-        guard let has = current?["efforts"] as? [String], !has.isEmpty else { return order[min(wanted, 2)] }
-        return order[0...wanted].last { has.contains($0) } ?? has[0]
-    }
-}
-
 // MARK: - Codex's folder
 
 enum CodexHome {

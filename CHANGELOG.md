@@ -4,7 +4,7 @@
 
 **ChatGPT**
 - Margin now works with ChatGPT as well as Claude, on your own ChatGPT plan: reading and searching papers, page images, screenshots, web search, memory, About you and saved chats. It runs on OpenAI's Codex, which the ChatGPT app for Mac includes.
-- The model menu lists both. A chat stays with the assistant it was started with; picking one from the other company offers a new chat.
+- The model menu lists both the same way: the newest model of each family with its version, and earlier ones under Other Models. A chat stays with the assistant it was started with; picking one from the other company offers a new chat.
 - Sign in from the panel, sign out from the menu.
 - If Codex is installed and Claude Code isn't, Margin starts with ChatGPT.
 
